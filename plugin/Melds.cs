@@ -1,0 +1,38 @@
+using System.Collections.Generic;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using Sheets = Lumina.Excel.Sheets;
+
+namespace PartyBell;
+
+internal sealed record BisMeld(string Name, uint Icon, string Stat, int Value);
+
+// Reads the materia melded into a piece and names materia items.
+internal static class Melds
+{
+    public static List<uint> Ids(InventoryItem slot)
+    {
+        var materia = Services.DataManager.GetExcelSheet<Sheets.Materia>();
+        var ids = new List<uint>();
+        for (var i = 0; i < slot.Materia.Length; i++)
+        {
+            if (slot.Materia[i] != 0 && materia.GetRowOrDefault(slot.Materia[i]) is { } row && slot.MateriaGrades[i] < row.Item.Count)
+                ids.Add(row.Item[slot.MateriaGrades[i]].RowId);
+        }
+        return ids;
+    }
+
+    public static Dictionary<uint, BisMeld> Names()
+    {
+        var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
+        var names = new Dictionary<uint, BisMeld>();
+        foreach (var row in Services.DataManager.GetExcelSheet<Sheets.Materia>())
+        {
+            for (var grade = 0; grade < row.Item.Count && grade < row.Value.Count; grade++)
+            {
+                if (row.Item[grade].RowId != 0 && items.GetRowOrDefault(row.Item[grade].RowId) is { } item)
+                    names[item.RowId] = new BisMeld(item.Name.ExtractText(), item.Icon, ItemStats.Name(row.BaseParam.RowId), row.Value[grade]);
+            }
+        }
+        return names;
+    }
+}

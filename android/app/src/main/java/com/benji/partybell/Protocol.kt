@@ -358,12 +358,13 @@ object Protocol {
 
     private fun bis(json: JSONObject) = BisSet(
         name = json.optString("name"),
-        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done")) },
+        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done"), melds(it, "now"), melds(it, "bis")) },
         food = json.optJSONObject("food")?.let { BisItem(it.optString("name"), it.optLong("icon")) },
-        materia = objects(json, "materia").map { BisMateria(it.optString("name"), it.optLong("icon"), it.optString("stat"), it.optInt("value"), it.optInt("count")) },
         gcd = json.optDouble("gcd"),
         stats = bisStats(json),
     )
+
+    private fun melds(json: JSONObject, key: String) = objects(json, key).map { BisMeld(it.optString("name"), it.optLong("icon"), it.optString("stat"), it.optInt("value")) }
 
     private fun bisStats(json: JSONObject): List<BisStat> = objects(json, "stats").map { BisStat(it.optString("name"), it.optInt("value")) }
 

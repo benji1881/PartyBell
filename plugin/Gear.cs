@@ -28,6 +28,8 @@ internal static unsafe class Gear
 
     public static Dictionary<int, uint> Ids() => Equipped().ToDictionary(e => e.Index, e => e.Item.RowId);
 
+    public static Dictionary<int, List<uint>> Melded() => Equipped().ToDictionary(e => e.Index, e => Melds.Ids(e.Slot));
+
     public static List<GearPiece> Read()
     {
         var pieces = new List<GearPiece>();

@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 
 namespace PartyBell;
 
-internal sealed record GearSet(uint Job, string Name, IReadOnlyDictionary<int, uint> Slots, uint Food, IReadOnlyDictionary<uint, int> Materia, IReadOnlyList<(BisChoice Choice, GearSet Set)> Choices);
+internal sealed record GearSet(uint Job, string Name, IReadOnlyDictionary<int, BisPiece> Slots, uint Food, IReadOnlyList<(BisChoice Choice, GearSet Set)> Choices);
+
+internal sealed record BisPiece(uint Item, IReadOnlyList<uint> Melds);
 
 internal sealed record BisChoice(string Name, string Link, double Gcd, IReadOnlyList<BisStat> Stats);
 

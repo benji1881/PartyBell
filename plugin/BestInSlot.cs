@@ -9,15 +9,13 @@ using Sheets = Lumina.Excel.Sheets;
 
 namespace PartyBell;
 
-internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done);
+internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis);
 
 internal sealed record BisItem(string Name, uint Icon);
 
-internal sealed record BisMateria(string Name, uint Icon, string Stat, int Value, int Count);
-
 internal sealed record BisStat(string Name, int Value);
 
-internal sealed record BisView(string Name, IReadOnlyList<BisSlot> Slots, BisItem? Food, IReadOnlyList<BisMateria> Materia, double Gcd, IReadOnlyList<BisStat> Stats);
+internal sealed record BisView(string Name, IReadOnlyList<BisSlot> Slots, BisItem? Food, double Gcd, IReadOnlyList<BisStat> Stats);
 
 // Keeps a best in slot set per job and compares it with what is equipped.
 internal sealed class BestInSlot(Configuration config)
@@ -98,25 +96,33 @@ internal sealed class BestInSlot(Configuration config)
     {
         var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
         var equipped = Gear.Ids();
+        var melded = Gear.Melded();
+        var names = Melds.Names();
         var slots = new List<BisSlot>();
-        foreach (var (slot, id) in Placed(set.Slots, equipped).OrderBy(s => s.Key))
+        foreach (var (slot, piece) in Placed(set.Slots, equipped).OrderBy(s => s.Key))
         {
-            if (items.GetRowOrDefault(id) is { } item)
-                slots.Add(new BisSlot(slot, item.Name.ExtractText(), (int)item.LevelItem.RowId, item.Icon, equipped.GetValueOrDefault(slot) == id));
+            if (items.GetRowOrDefault(piece.Item) is { } item)
+            {
+                var now = Named(melded.GetValueOrDefault(slot) ?? [], names);
+                slots.Add(new BisSlot(slot, item.Name.ExtractText(), (int)item.LevelItem.RowId, item.Icon, equipped.GetValueOrDefault(slot) == piece.Item, now, Named(piece.Melds, names)));
+            }
         }
         var food = items.GetRowOrDefault(set.Food) is { } meal ? new BisItem(meal.Name.ExtractText(), meal.Icon) : null;
-        return new BisView(set.Name, slots, food, Materia(set.Materia), CurrentStats.Gcd(), CurrentStats.Read());
+        return new BisView(set.Name, slots, food, CurrentStats.Gcd(), CurrentStats.Read());
     }
 
-    private static Dictionary<int, uint> Placed(IReadOnlyDictionary<int, uint> slots, IReadOnlyDictionary<int, uint> equipped)
+    private static Dictionary<int, BisPiece> Placed(IReadOnlyDictionary<int, BisPiece> slots, IReadOnlyDictionary<int, uint> equipped)
     {
         var placed = slots.Where(s => !Rings.Contains(s.Key)).ToDictionary();
         var rings = Rings.Where(slots.ContainsKey).Select(r => slots[r]).ToList();
         var open = new List<int>();
         foreach (var ring in Rings)
         {
-            if (rings.Remove(equipped.GetValueOrDefault(ring)))
-                placed[ring] = equipped[ring];
+            if (rings.Find(r => r.Item == equipped.GetValueOrDefault(ring)) is { } worn)
+            {
+                rings.Remove(worn);
+                placed[ring] = worn;
+            }
             else
                 open.Add(ring);
         }
@@ -125,18 +131,6 @@ internal sealed class BestInSlot(Configuration config)
         return placed;
     }
 
-    private static List<BisMateria> Materia(IReadOnlyDictionary<uint, int> totals)
-    {
-        var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
-        var list = new List<BisMateria>();
-        foreach (var row in Services.DataManager.GetExcelSheet<Sheets.Materia>())
-        {
-            for (var grade = 0; grade < row.Item.Count && grade < row.Value.Count; grade++)
-            {
-                if (totals.TryGetValue(row.Item[grade].RowId, out var count) && items.GetRowOrDefault(row.Item[grade].RowId) is { } item)
-                    list.Add(new BisMateria(item.Name.ExtractText(), item.Icon, ItemStats.Name(row.BaseParam.RowId), row.Value[grade], count));
-            }
-        }
-        return list.OrderByDescending(m => m.Count).ToList();
-    }
+    private static List<BisMeld> Named(IEnumerable<uint> ids, Dictionary<uint, BisMeld> names) =>
+        ids.Where(names.ContainsKey).Select(id => names[id]).ToList();
 }

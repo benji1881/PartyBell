@@ -1,11 +1,9 @@
 package com.benji.partybell
 
 // The linked best in slot set for the current job, compared with what is equipped.
-data class BisSlot(val slot: Int, val name: String, val level: Int, val icon: Long, val done: Boolean)
+data class BisSlot(val slot: Int, val name: String, val level: Int, val icon: Long, val done: Boolean, val now: List<BisMeld>, val bis: List<BisMeld>)
 
 data class BisItem(val name: String, val icon: Long)
-
-data class BisMateria(val name: String, val icon: Long, val stat: String, val value: Int, val count: Int)
 
 data class BisStat(val name: String, val value: Int)
 
@@ -15,7 +13,6 @@ data class BisSet(
     val name: String,
     val slots: List<BisSlot>,
     val food: BisItem?,
-    val materia: List<BisMateria>,
     val gcd: Double,
     val stats: List<BisStat>,
 ) {
@@ -23,7 +20,7 @@ data class BisSet(
         get() = slots.count { it.done }
 
     val icons: Set<Long>
-        get() = slots.map { it.icon }.toSet() + materia.map { it.icon } + listOfNotNull(food?.icon)
+        get() = slots.map { it.icon }.toSet() + slots.flatMap { it.now + it.bis }.map { it.icon } + listOfNotNull(food?.icon)
 
     fun slot(slot: Int) = slots.firstOrNull { it.slot == slot }
 }

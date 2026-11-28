@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -13,10 +14,10 @@ internal static partial class Etro
     private const string Api = "https://etro.gg/api/";
     private const string Site = "https://etro.gg/gearset/";
 
-    private static readonly (string Key, int Slot)[] SlotKeys =
+    private static readonly (string Key, int Slot, string Side)[] SlotKeys =
     [
-        ("weapon", 0), ("offHand", 1), ("head", 2), ("body", 3), ("hands", 4), ("legs", 6), ("feet", 7),
-        ("ears", 8), ("neck", 9), ("wrists", 10), ("fingerL", 11), ("fingerR", 12),
+        ("weapon", 0, ""), ("offHand", 1, ""), ("head", 2, ""), ("body", 3, ""), ("hands", 4, ""), ("legs", 6, ""), ("feet", 7, ""),
+        ("ears", 8, ""), ("neck", 9, ""), ("wrists", 10, ""), ("fingerL", 11, "L"), ("fingerR", 12, "R"),
     ];
 
     public static string? Id(string link) => GearsetLink().Match(link.Trim()) is { Success: true } match ? match.Groups[1].Value.ToLowerInvariant() : null;
@@ -29,15 +30,15 @@ internal static partial class Etro
         if (set == null)
             return null;
         var root = set.RootElement;
-        var slots = new Dictionary<int, uint>();
-        foreach (var (key, slot) in SlotKeys)
+        var materia = root.TryGetProperty("materia", out var melds) && melds.ValueKind == JsonValueKind.Object ? melds : default;
+        var slots = new Dictionary<int, BisPiece>();
+        foreach (var (key, slot, side) in SlotKeys)
         {
             if (root.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.Number)
-                slots[slot] = item.GetUInt32();
+                slots[slot] = new BisPiece(item.GetUInt32(), Sockets(materia, item.GetUInt32().ToString(CultureInfo.InvariantCulture), side));
         }
         var food = root.TryGetProperty("food", out var foodId) && foodId.ValueKind == JsonValueKind.Number ? await FoodItem(foodId.GetUInt32()) : 0;
-        var totals = root.GetProperty("totalParams").EnumerateArray().ToList();
-        return new GearSet(root.GetProperty("job").GetUInt32(), root.GetProperty("name").GetString() ?? "", slots, food, Counts(Total(totals, "Materia Totals")), []);
+        return new GearSet(root.GetProperty("job").GetUInt32(), root.GetProperty("name").GetString() ?? "", slots, food, []);
     }
 
     private static async Task<uint> FoodItem(uint id)
@@ -46,12 +47,9 @@ internal static partial class Etro
         return food?.RootElement.GetProperty("item").GetUInt32() ?? 0;
     }
 
-    private static JsonElement? Total(List<JsonElement> totals, string name) =>
-        totals.FirstOrDefault(t => t.GetProperty("name").GetString() == name) is { ValueKind: JsonValueKind.Object } total ? total.GetProperty("value") : null;
-
-    private static Dictionary<uint, int> Counts(JsonElement? values) =>
-        values is { ValueKind: JsonValueKind.Object } map
-            ? map.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Number).ToDictionary(p => uint.Parse(p.Name, CultureInfo.InvariantCulture), p => p.Value.GetInt32())
+    private static List<uint> Sockets(JsonElement materia, string id, string side) =>
+        materia.ValueKind == JsonValueKind.Object && (materia.TryGetProperty(id + side, out var sockets) || materia.TryGetProperty(id, out sockets)) && sockets.ValueKind == JsonValueKind.Object
+            ? sockets.EnumerateObject().OrderBy(s => s.Name, StringComparer.Ordinal).Where(s => s.Value.ValueKind == JsonValueKind.Number).Select(s => s.Value.GetUInt32()).ToList()
             : [];
 
     private static Task<JsonDocument?> Get(string path) => GearSets.Get(Api + path);

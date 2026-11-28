@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalTextStyle
@@ -54,6 +53,7 @@ import com.benji.partybell.GearPiece
 import com.benji.partybell.ItemIcons
 import com.benji.partybell.PartyState
 import com.benji.partybell.Profile
+import com.benji.partybell.changes
 import java.util.Locale
 
 private const val COUNTED_SLOTS = 12
@@ -65,7 +65,7 @@ private const val ARROW_STEP = 0.22f
 private const val ARROW_DEPTH = 0.16f
 private const val ARROW_SIDE = 0.18f
 private const val ARROW_STROKE = 0.13f
-private const val TINT = 0.14f
+internal const val TINT = 0.14f
 internal const val UPGRADE = "Upgrade"
 private val RowIcon = 36.dp
 
@@ -164,15 +164,18 @@ internal fun UpgradesHeader(set: BisSet, character: Profile?) {
 
 @Composable
 internal fun UpgradeRows(set: BisSet, character: Profile?) {
-    set.upgrades(character).forEach { slot ->
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-            ItemIcon(slot.icon, slot.name, RowIcon)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(slot.name, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${AllSlots.firstOrNull { it.index == slot.slot }?.label.orEmpty()} · ilvl ${slot.level}", color = AppColors.muted, fontSize = 12.sp)
+    (set.upgrades(character) + set.slots.filter { it.done && it.changes().isNotEmpty() }).forEach { slot ->
+        Column(Modifier.padding(vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ItemIcon(slot.icon, slot.name, RowIcon)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(slot.name, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${AllSlots.firstOrNull { it.index == slot.slot }?.label.orEmpty()} · ilvl ${slot.level}", color = AppColors.muted, fontSize = 12.sp)
+                }
+                if (!slot.done) Gain(set.gain(character, slot))
             }
-            Gain(set.gain(character, slot))
+            SlotMelds(slot, Modifier.padding(start = RowIcon + 12.dp, top = 4.dp))
         }
     }
 }
@@ -203,6 +206,7 @@ internal fun UpgradesSheet(set: BisSet, site: String, character: Profile?, onCha
             UpgradesHeader(set, character)
             Spacer(Modifier.height(12.dp))
             UpgradeRows(set, character)
+            StillToMeld(set, Modifier.padding(top = 14.dp))
             Line(Modifier.padding(vertical = 14.dp))
             LinkRow(set, site, onChange)
         }
@@ -245,6 +249,7 @@ internal fun BisCompare(piece: GearPiece, slot: BisSlot) {
     Line(Modifier.padding(vertical = 16.dp))
     if (slot.done) {
         Text("Already BiS", color = AppColors.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        SlotMelds(slot, Modifier.padding(top = 8.dp))
         return
     }
     Text("BiS piece", color = AppColors.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
@@ -257,6 +262,7 @@ internal fun BisCompare(piece: GearPiece, slot: BisSlot) {
         }
         Gain((slot.level - piece.level).coerceAtLeast(0))
     }
+    SlotMelds(slot, Modifier.padding(top = 8.dp))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

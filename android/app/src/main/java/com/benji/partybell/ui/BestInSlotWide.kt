@@ -25,7 +25,6 @@ import com.benji.partybell.Profile
 
 private val BoxShape = RoundedCornerShape(12.dp)
 private val StatValue = 44.dp
-private val MateriaIcon = 26.dp
 private val FoodIcon = 30.dp
 
 @Composable
@@ -71,18 +70,7 @@ internal fun SetCard(set: BisSet, modifier: Modifier) {
                 }
             }
         }
-        if (set.materia.isNotEmpty()) {
-            CardTitle("Materia to meld")
-            set.materia.forEach { materia ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ItemIcon(materia.icon, materia.name, MateriaIcon)
-                    Spacer(Modifier.width(10.dp))
-                    Text(materia.name, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Text(" · ${materia.stat} +${materia.value}", color = AppColors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("×${materia.count}", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
-                }
-            }
-        }
+        StillToMeld(set)
     }
 }
 

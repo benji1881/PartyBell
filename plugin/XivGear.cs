@@ -63,24 +63,19 @@ internal static partial class XivGear
 
     private static GearSet Read(JsonElement set, uint job, IReadOnlyList<(BisChoice Choice, GearSet Set)> choices)
     {
-        var slots = new Dictionary<int, uint>();
-        var materia = new Dictionary<uint, int>();
+        var slots = new Dictionary<int, BisPiece>();
         var items = set.GetProperty("items");
         foreach (var (name, slot) in SlotKeys)
         {
             if (!items.TryGetProperty(name, out var item) || !item.TryGetProperty("id", out var id) || id.GetInt64() <= 0)
                 continue;
-            slots[slot] = id.GetUInt32();
-            if (!item.TryGetProperty("materia", out var melds))
-                continue;
-            foreach (var meld in melds.EnumerateArray())
-            {
-                if (meld.TryGetProperty("id", out var meldId) && meldId.GetInt64() > 0)
-                    materia[meldId.GetUInt32()] = materia.GetValueOrDefault(meldId.GetUInt32()) + 1;
-            }
+            var melds = item.TryGetProperty("materia", out var materia)
+                ? materia.EnumerateArray().Where(m => m.TryGetProperty("id", out var meld) && meld.GetInt64() > 0).Select(m => m.GetProperty("id").GetUInt32()).ToList()
+                : [];
+            slots[slot] = new BisPiece(id.GetUInt32(), melds);
         }
         var food = set.TryGetProperty("food", out var foodId) && foodId.ValueKind == JsonValueKind.Number && foodId.GetInt64() > 0 ? foodId.GetUInt32() : 0;
-        return new GearSet(job, Name(set), slots, food, materia, choices);
+        return new GearSet(job, Name(set), slots, food, choices);
     }
 
     private static string Name(JsonElement set) => set.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "";
