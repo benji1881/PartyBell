@@ -174,8 +174,8 @@ internal fun RepairNote(repairs: Int, modifier: Modifier) {
 }
 
 @Composable
-internal fun CardTitle(text: String) {
-    Text(text, color = AppColors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+internal fun CardTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, color = AppColors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 }
 
 @Composable

@@ -164,19 +164,34 @@ internal fun UpgradesHeader(set: BisSet, character: Profile?) {
 
 @Composable
 internal fun UpgradeRows(set: BisSet, character: Profile?) {
-    (set.upgrades(character) + set.slots.filter { it.done && it.changes().isNotEmpty() }).forEach { slot ->
-        Column(Modifier.padding(vertical = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ItemIcon(slot.icon, slot.name, RowIcon)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(slot.name, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${AllSlots.firstOrNull { it.index == slot.slot }?.label.orEmpty()} · ilvl ${slot.level}", color = AppColors.muted, fontSize = 12.sp)
-                }
-                if (!slot.done) Gain(set.gain(character, slot))
-            }
-            SlotMelds(slot, Modifier.padding(start = RowIcon + 12.dp, top = 4.dp))
+    val get = set.upgrades(character)
+    val fix = set.slots.filter { it.done && it.changes().isNotEmpty() }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (get.isNotEmpty()) CardTitle("Pieces to get · ${get.size}")
+        get.forEach { slot ->
+            val gain = set.gain(character, slot)
+            UpgradeRow(slot, "${slotLabel(slot)} · ${slot.level - gain} → ${slot.level}") { Gain(gain) }
         }
+        if (fix.isNotEmpty()) CardTitle("Melds to fix · ${fix.size}", Modifier.padding(top = 8.dp))
+        fix.forEach { UpgradeRow(it, slotLabel(it)) {} }
+    }
+}
+
+private fun slotLabel(slot: BisSlot) = AllSlots.firstOrNull { it.index == slot.slot }?.label.orEmpty()
+
+@Composable
+private fun UpgradeRow(slot: BisSlot, detail: String, end: @Composable () -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ItemIcon(slot.icon, slot.name, RowIcon)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(slot.name, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, color = AppColors.muted, fontSize = 12.sp, maxLines = 1)
+            }
+            end()
+        }
+        SlotMelds(slot, Modifier.padding(start = RowIcon + 12.dp, top = 3.dp))
     }
 }
 

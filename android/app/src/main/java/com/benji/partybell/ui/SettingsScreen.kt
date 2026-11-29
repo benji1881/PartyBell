@@ -45,6 +45,8 @@ import com.benji.partybell.PairingScanner
 import com.benji.partybell.PartyService
 import com.benji.partybell.PartyState
 import com.benji.partybell.ScanResult
+import com.benji.partybell.InstallState
+import com.benji.partybell.Installer
 import com.benji.partybell.Updater
 
 private val notifyGroups = listOf(
@@ -61,6 +63,7 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
     var scanError by remember { mutableStateOf<String?>(null) }
     var batteryFree by remember { mutableStateOf(true) }
     val update by Updater.update.collectAsState()
+    val install by Installer.state.collectAsState()
     val status by PartyState.status.collectAsStateWithLifecycle()
     var showLicences by remember { mutableStateOf(false) }
 
@@ -143,7 +146,10 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
                     Text("${available.version} is available.", color = AppColors.text)
                     Text("You have ${Updater.current(context)}", color = AppColors.muted, fontSize = 13.sp)
                 }
-                Button(onClick = { Updater.download(context) }) { Text("Download update") }
+                if (install == InstallState.FAILED) Text("The update didn't install. Try again.", color = AppColors.red, fontSize = 13.sp)
+                Button(onClick = { Updater.download(context) }, enabled = install != InstallState.DOWNLOADING) {
+                    Text(if (install == InstallState.DOWNLOADING) "Downloading…" else "Install update")
+                }
             }
         }
 

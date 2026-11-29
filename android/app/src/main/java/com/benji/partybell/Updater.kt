@@ -1,11 +1,8 @@
 package com.benji.partybell
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
-import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,10 +68,7 @@ object Updater {
     fun download(context: Context) {
         val update = updateFlow.value ?: return
         Notifier(context, AppSettings(context)).updated()
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, update.url.toUri()))
-        } catch (_: ActivityNotFoundException) {
-        }
+        Installer.install(context, update.url)
     }
 
     private fun found(app: Context, release: JSONObject) {

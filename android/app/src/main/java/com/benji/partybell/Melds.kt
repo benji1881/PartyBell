@@ -25,4 +25,6 @@ fun BisSet.toUnmeld(): List<MeldCount> = counted(slots.filter { it.done }.flatMa
 
 fun BisSlot.changes() = chips().filter { !it.matches }
 
+fun BisSlot.needed() = counted(bis)
+
 private fun counted(melds: List<BisMeld>) = melds.groupingBy { it }.eachCount().map { MeldCount(it.key, it.value) }.sortedByDescending { it.count }

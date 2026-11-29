@@ -29,6 +29,7 @@ import com.benji.partybell.BisSlot
 import com.benji.partybell.MeldChip
 import com.benji.partybell.MeldCount
 import com.benji.partybell.chips
+import com.benji.partybell.needed
 import com.benji.partybell.toMeld
 import com.benji.partybell.toUnmeld
 
@@ -47,28 +48,14 @@ private fun short(meld: BisMeld) = "${stat(meld)} +${meld.value}"
 
 @Composable
 internal fun SlotMelds(slot: BisSlot, modifier: Modifier = Modifier) {
-    if (slot.now.isEmpty() && slot.bis.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier) {
-        if (slot.done) {
-            Tags(slot.chips()) { ChipTag(it) }
-        } else {
-            if (slot.now.isNotEmpty()) MeldLine("Now", slot.now) { Tag(short(it), AppColors.text, AppColors.line) }
-            if (slot.bis.isNotEmpty()) MeldLine("Best in slot", slot.bis) { Tag("+ ${short(it)}", AppColors.accent, dashed = true) }
-        }
-    }
+    if (slot.done) Tags(slot.chips(), modifier) { ChipTag(it) }
+    else Tags(slot.needed(), modifier) { Tag(if (it.count > 1) "${short(it.meld)} ×${it.count}" else short(it.meld), AppColors.accent, dashed = true) }
 }
 
 @Composable
-private fun MeldLine(label: String, melds: List<BisMeld>, tag: @Composable (BisMeld) -> Unit) {
-    Column {
-        Text(label, color = AppColors.muted, fontSize = 11.sp)
-        Tags(melds, tag)
-    }
-}
-
-@Composable
-private fun <T> Tags(items: List<T>, tag: @Composable (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun <T> Tags(items: List<T>, modifier: Modifier, tag: @Composable (T) -> Unit) {
+    if (items.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier) {
         items.forEach { tag(it) }
     }
 }
@@ -111,7 +98,7 @@ internal fun StillToMeld(set: BisSet, modifier: Modifier = Modifier) {
     val unmeld = set.toUnmeld()
     if (meld.isEmpty() && unmeld.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
-        CardTitle("Still to meld")
+        CardTitle(if (meld.isEmpty()) "Still to meld" else "Still to meld · ${meld.sumOf { it.count }}")
         meld.forEach { MeldRow(it) }
         if (unmeld.isNotEmpty()) {
             Text("Unmeld · " + unmeld.joinToString(", ") { "${short(it.meld)} ×${it.count}" }, color = AppColors.muted, fontSize = 12.sp)
