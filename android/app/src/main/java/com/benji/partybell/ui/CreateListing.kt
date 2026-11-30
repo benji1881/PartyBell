@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -62,7 +61,6 @@ import com.benji.partybell.RecruitOptions
 
 private const val PARTY_WEIGHT = 1.4f
 private val DutyListHeight = 420.dp
-private val ModesWidth = 420.dp
 private val PostWidth = 200.dp
 
 @Composable
@@ -106,7 +104,7 @@ internal fun CreateListing(available: Boolean, onClose: () -> Unit) {
             val modes: @Composable (Modifier) -> Unit = { modifier ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
                     RecruitOptions.modes.forEach { (mode, name) ->
-                        Chip(name, form.mode == mode, Modifier.weight(1f)) { if (form.mode != mode) form = form.withMode(mode) }
+                        Chip(name, form.mode == mode) { if (form.mode != mode) form = form.withMode(mode) }
                     }
                 }
             }
@@ -161,9 +159,7 @@ internal fun CreateListing(available: Boolean, onClose: () -> Unit) {
                 CircleButton(Icons.Filled.Close, "Close", onClose)
                 Text("Create listing", fontFamily = Fraunces, fontSize = 24.sp, color = AppColors.text)
                 if (wide) {
-                    Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        modes(Modifier.widthIn(max = ModesWidth).fillMaxWidth())
-                    }
+                    Spacer(Modifier.weight(1f))
                     PostButton(form, posting, available, Modifier.width(PostWidth))
                 }
             }
@@ -178,6 +174,7 @@ internal fun CreateListing(available: Boolean, onClose: () -> Unit) {
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     FormColumn(Modifier.weight(1f)) {
+                        modes(Modifier.fillMaxWidth())
                         duty()
                         conditions()
                         comment()
