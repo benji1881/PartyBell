@@ -104,7 +104,7 @@ internal fun CreateListing(available: Boolean, onClose: () -> Unit) {
             val modes: @Composable (Modifier) -> Unit = { modifier ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
                     RecruitOptions.modes.forEach { (mode, name) ->
-                        Chip(name, form.mode == mode) { if (form.mode != mode) form = form.withMode(mode) }
+                        Chip(name, form.mode == mode, if (wide) Modifier else Modifier.weight(1f)) { if (form.mode != mode) form = form.withMode(mode) }
                     }
                 }
             }
