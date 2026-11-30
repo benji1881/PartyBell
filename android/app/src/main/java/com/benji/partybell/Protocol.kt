@@ -358,7 +358,7 @@ object Protocol {
 
     private fun bis(json: JSONObject) = BisSet(
         name = json.optString("name"),
-        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done"), melds(it, "now"), melds(it, "bis")) },
+        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done"), melds(it, "now"), melds(it, "bis")) }.sortedBy { it.slot },
         food = json.optJSONObject("food")?.let { BisItem(it.optString("name"), it.optLong("icon")) },
         gcd = json.optDouble("gcd"),
         stats = bisStats(json),

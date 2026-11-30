@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,8 +101,9 @@ fun App(settings: AppSettings, request: String?, onRequestHandled: () -> Unit) {
                     LinkBanner(Modifier.padding(horizontal = 14.dp))
                     Box(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                         when {
-                            wide && (current != null || tab == Tab.Chats) -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            wide && (current != null || tab == Tab.Chats) -> Row {
                                 Box(Modifier.weight(LIST_PANE)) { ChatsScreen(onSettings, onOpen = { open = it }, selected = current) }
+                                VerticalDivider(Modifier.padding(horizontal = 14.dp), color = AppColors.line)
                                 Box(Modifier.weight(1f - LIST_PANE)) {
                                     if (current == null) Empty("Pick a chat", Modifier.fillMaxSize()) else Conversation(current, close, onTell)
                                 }

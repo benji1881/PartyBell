@@ -72,7 +72,7 @@ private val RowIcon = 36.dp
 
 internal fun BisSet.gain(character: Profile?, slot: BisSlot) = (slot.level - (character?.piece(slot.slot)?.level ?: 0)).coerceAtLeast(0)
 
-internal fun BisSet.upgrades(character: Profile?) = slots.filter { !it.done }.sortedByDescending { gain(character, it) }
+internal fun BisSet.upgrades() = slots.filter { !it.done }
 
 internal fun BisSet.levelGain(character: Profile?) =
     slots.filter { !it.done }.sumOf { gain(character, it) * if (it.slot == MAIN_HAND && slot(OFF_HAND) == null) 2 else 1 } / COUNTED_SLOTS
@@ -166,7 +166,7 @@ internal fun UpgradesHeader(set: BisSet, character: Profile?) {
 
 @Composable
 internal fun UpgradeRows(set: BisSet, character: Profile?) {
-    val get = set.upgrades(character)
+    val get = set.upgrades()
     val fix = set.slots.filter { it.done && it.changes().isNotEmpty() }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (get.isNotEmpty()) CardTitle("Pieces to get · ${get.size}")

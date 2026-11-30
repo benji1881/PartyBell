@@ -66,50 +66,80 @@ private const val RINGS = 4
 
 @Composable
 internal fun CharacterColumns(character: Profile?, bis: Bis, picked: List<Long>, modifier: Modifier, onSlot: (Int) -> Unit, onPick: () -> Unit, onBis: () -> Unit, onLink: () -> Unit) {
-    val repairs = character.repairs()
-    val set = bis.set
     BoxWithConstraints(modifier) {
-        val three = maxWidth >= ThreeColumns
-        val middle = if (three) (maxWidth - 24.dp) * MIDDLE / (2 * SIDE + MIDDLE) else (maxWidth - 12.dp) * MIDDLE / (SIDE + MIDDLE)
-        val ring = minOf(CardRing, (middle - 32.dp) / RINGS - RingGap)
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
-                    GearList("Armour", Armour, character, bis, onSlot)
-                    if (!three) GearList("Accessories", Accessories, character, bis, onSlot)
-                    LocationCard(character)
-                    CurrencyCard(character, picked, Modifier.weight(1f), onPick)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(MIDDLE).fillMaxHeight()) {
-                    Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
-                    if (three) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier.weight(1f)) }
-                        }
-                    } else {
-                        Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier) }
-                    }
-                    Card(if (set == null) Modifier.weight(1f) else Modifier) {
-                        Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
-                            GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null })
-                        }
-                    }
-                    if (repairs > 0) RepairNote(repairs, Modifier.fillMaxWidth().padding(16.dp))
-                    if (set != null) {
-                        StatsCard(set)
-                        SetCard(set, Modifier.weight(1f))
-                    }
-                    if (!three) UpgradesCard(bis, character, Modifier.weight(1f), onLink)
-                }
-                if (three) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
-                        GearList("Accessories", Accessories, character, bis, onSlot)
-                        UpgradesCard(bis, character, Modifier.weight(1f), onLink)
-                    }
-                }
-            }
+        val scroll = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 14.dp)
+        if (maxWidth >= ThreeColumns) {
+            val middle = (maxWidth - 24.dp) * MIDDLE / (2 * SIDE + MIDDLE)
+            ThreeColumns(character, bis, picked, ringSize(middle), scroll, onSlot, onPick, onBis, onLink)
+        } else {
+            TwoColumns(character, bis, picked, ringSize((maxWidth - 12.dp) / 2), scroll, onSlot, onPick, onBis, onLink)
         }
     }
+}
+
+private fun ringSize(column: Dp) = minOf(CardRing, (column - 32.dp) / RINGS - RingGap)
+
+@Composable
+private fun ThreeColumns(character: Profile?, bis: Bis, picked: List<Long>, ring: Dp, modifier: Modifier, onSlot: (Int) -> Unit, onPick: () -> Unit, onBis: () -> Unit, onLink: () -> Unit) {
+    val set = bis.set
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier.height(IntrinsicSize.Min)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
+            GearList("Armour", Armour, character, bis, onSlot)
+            LocationCard(character)
+            CurrencyCard(character, picked, Modifier.weight(1f), onPick, fill = true)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(MIDDLE).fillMaxHeight()) {
+            Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier.weight(1f)) }
+            }
+            Card(if (set == null) Modifier.weight(1f) else Modifier) {
+                Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
+                    GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null })
+                }
+            }
+            Repairs(character)
+            if (set != null) {
+                StatsCard(set)
+                SetCard(set, Modifier.weight(1f))
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
+            GearList("Accessories", Accessories, character, bis, onSlot)
+            UpgradesCard(bis, character, Modifier.weight(1f), onLink)
+        }
+    }
+}
+
+// Two columns that each keep their natural height: gear and belongings on the left, the character and best in slot on the right.
+@Composable
+private fun TwoColumns(character: Profile?, bis: Bis, picked: List<Long>, ring: Dp, modifier: Modifier, onSlot: (Int) -> Unit, onPick: () -> Unit, onBis: () -> Unit, onLink: () -> Unit) {
+    val set = bis.set
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+            GearList("Weapons", Weapons, character, bis, onSlot)
+            GearList("Armour", Armour, character, bis, onSlot)
+            GearList("Accessories", Accessories, character, bis, onSlot)
+            LocationCard(character)
+            CurrencyCard(character, picked, Modifier, onPick)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+            Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
+            Card { GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null }) }
+            Repairs(character)
+            if (set != null) {
+                StatsCard(set)
+                SetCard(set, Modifier)
+            }
+            UpgradesCard(bis, character, Modifier, onLink)
+        }
+    }
+}
+
+@Composable
+private fun Repairs(character: Profile?) {
+    val repairs = character.repairs()
+    if (repairs > 0) RepairNote(repairs, Modifier.fillMaxWidth().padding(16.dp))
 }
 
 @Composable
@@ -268,14 +298,15 @@ private fun WeaponTile(info: SlotInfo, character: Profile?, bis: Bis, onSlot: (I
 }
 
 @Composable
-private fun CurrencyCard(character: Profile?, picked: List<Long>, modifier: Modifier, onPick: () -> Unit) {
+// Filling a fixed height tops the picked currencies up with other owned ones; at natural height only the picked ones show.
+private fun CurrencyCard(character: Profile?, picked: List<Long>, modifier: Modifier, onPick: () -> Unit, fill: Boolean = false) {
     val icons by JobIcons.currencies.collectAsStateWithLifecycle()
     val shown = character.shown(picked)
-    val rest = character?.currencies.orEmpty().filter { it.count > 0 && it !in shown }
+    val rest = if (fill) character?.currencies.orEmpty().filter { it.count > 0 && it !in shown } else emptyList()
     Card(modifier.clip(CardShape).clickable(enabled = character != null, role = Role.Button, onClickLabel = "Pick currencies", onClick = onPick)) {
         CardTitle("Currencies")
         if (character != null && shown.isEmpty()) Text("Pick currencies to show", color = AppColors.muted, fontSize = 13.sp)
-        Fit(shown.size, Modifier.weight(1f)) { (shown + rest).forEach { currency ->
+        Fit(shown.size, if (fill) Modifier.weight(1f) else Modifier) { (shown + rest).forEach { currency ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
                     icons[currency.id.toString()]?.let { Image(it, contentDescription = null, filterQuality = FilterQuality.High, modifier = Modifier.fillMaxSize()) }
