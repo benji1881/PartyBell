@@ -1,7 +1,7 @@
 package com.benji.partybell.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,7 +63,7 @@ internal fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { onSelect(tab) }
+                        .selectable(selected = active, role = Role.Tab) { onSelect(tab) }
                         .padding(vertical = 6.dp),
                 ) {
                     TabIcon(tab, active, if (tab == Tab.Chats && !active) unread else 0)
@@ -89,7 +90,7 @@ internal fun NavRail(selected: Tab, onSelect: (Tab) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { onSelect(tab) }
+                        .selectable(selected = active, role = Role.Tab) { onSelect(tab) }
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                 ) {
                     TabIcon(

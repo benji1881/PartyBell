@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -127,7 +129,7 @@ fun FinderScreen(settings: AppSettings, onSettings: () -> Unit, onTell: (String)
     val recruit by PartyState.recruit.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     val canCreate = recruit.open && status == Status.Connected
-    if (creating && canCreate) CreateListing { creating = false }
+    if (creating) CreateListing(available = canCreate) { creating = false }
     val now = rememberNow(CLOCK_MS)
     LaunchedEffect(category, status) {
         val current = PartyState.listings.value[category]
@@ -364,10 +366,11 @@ internal fun Chip(label: String, active: Boolean, modifier: Modifier = Modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(shape)
             .background(if (active) AppColors.accent else AppColors.card)
             .border(1.dp, if (active) AppColors.accent else AppColors.line, shape)
-            .clickable(onClick = onClick)
+            .selectable(selected = active, onClick = onClick)
             .padding(start = 12.dp, end = if (trailing != null) 8.dp else 12.dp, top = 7.dp, bottom = 7.dp),
     ) {
         Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

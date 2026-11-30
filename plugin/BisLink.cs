@@ -6,7 +6,9 @@ namespace PartyBell;
 internal sealed record BisLink(string Link)
 {
     public const string Type = "bislink";
-    private const int MaxLength = 200;
+    private const int MaxLength = 2000;
 
-    public static BisLink Read(JsonElement root) => new(root.GetProperty("link").GetString() is { Length: <= MaxLength } link ? link : "");
+    public bool TooLong => Link.Length > MaxLength;
+
+    public static BisLink Read(JsonElement root) => new(root.GetProperty("link").GetString() ?? "");
 }

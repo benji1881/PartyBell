@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -116,6 +118,7 @@ private fun SlotPicker(index: Int, slot: RecruitSlot, modifier: Modifier, onPick
                 DropdownMenuItem(
                     text = { Text(option.title, color = if (option == slot) AppColors.accent else AppColors.text) },
                     leadingIcon = { SlotTile(option, MenuIcon) },
+                    modifier = Modifier.semantics { selected = option == slot },
                     onClick = {
                         onPick(option)
                         open = false

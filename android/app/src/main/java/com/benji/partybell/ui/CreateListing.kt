@@ -23,7 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,32 +38,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.benji.partybell.JobIcons
 import com.benji.partybell.PartyState
 import com.benji.partybell.RecruitDuty
 import com.benji.partybell.RecruitForm
 import com.benji.partybell.RecruitOptions
 
-private const val DISABLED_ALPHA = 0.45f
-private const val LIT_ALPHA = 0.16f
 private const val PARTY_WEIGHT = 1.4f
 private val DutyListHeight = 420.dp
 private val ModesWidth = 420.dp
@@ -95,15 +91,15 @@ internal fun CreateListingCard(onClick: () -> Unit) {
 private enum class Picker { CATEGORY, DUTY, OBJECTIVE, COMPLETION, LOOT }
 
 @Composable
-internal fun CreateListing(onClose: () -> Unit) {
+internal fun CreateListing(available: Boolean, onClose: () -> Unit) {
     val recruit by PartyState.recruit.collectAsStateWithLifecycle()
     val posting by PartyState.posting.collectAsStateWithLifecycle()
-    var form by remember { mutableStateOf(RecruitForm()) }
-    var picker by remember { mutableStateOf<Picker?>(null) }
+    var form by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(RecruitForm()) }
+    var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val duties = recruit.duties.filter { it.category == form.category && it.mode == form.mode }
     val categories = RecruitOptions.categories(form.mode)
+    val sprout by JobIcons.sprout.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { PartyState.posted.collect { onClose() } }
-    LaunchedEffect(recruit.open) { if (!recruit.open && !posting) onClose() }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(AppColors.background).safeDrawingPadding().imePadding()) {
             val wide = isWide()
@@ -118,7 +114,7 @@ internal fun CreateListing(onClose: () -> Unit) {
                 Section("Duty") {
                     if (categories.size > 1) {
                         PickRow("Category", label(categories, form.category)) { picker = Picker.CATEGORY }
-                        Line()
+                        Divider()
                     }
                     if (RecruitOptions.needsDuty(form.category)) {
                         PickRow("Duty", duties.firstOrNull { it.id == form.duty }?.name ?: "Pick a duty") { picker = Picker.DUTY }
@@ -130,9 +126,7 @@ internal fun CreateListing(onClose: () -> Unit) {
                     PartySlots(form.slots, form.mode, RecruitOptions.groups(form.mode, form.category), form.noSpectators) { form = form.copy(slots = it) }
                     if (form.mode == RecruitOptions.CUSTOM_MATCH) {
                         Spacer(Modifier.height(10.dp))
-                        LightButton("Remove spectators from search", form.noSpectators, AppColors.accent, Modifier.fillMaxWidth()) {
-                            form = form.copy(noSpectators = !form.noSpectators)
-                        }
+                        ToggleRow("Remove spectators from search", form.noSpectators, { form = form.copy(noSpectators = it) })
                     }
                 }
             }
@@ -144,9 +138,9 @@ internal fun CreateListing(onClose: () -> Unit) {
             val conditions: @Composable () -> Unit = {
                 Section("Conditions") {
                     PickRow("Objective", label(RecruitOptions.objectives, form.objective)) { picker = Picker.OBJECTIVE }
-                    Line()
+                    Divider()
                     PickRow("Completion status", label(RecruitOptions.completions, form.completion)) { picker = Picker.COMPLETION }
-                    Line()
+                    Divider()
                     PickRow("Loot", label(RecruitOptions.loots, form.loot)) { picker = Picker.LOOT }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -157,11 +151,10 @@ internal fun CreateListing(onClose: () -> Unit) {
                             form = form.copy(password = it)
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LightButton("Beginners welcome", form.beginners, roleColor(ROLE_HEALER), Modifier.weight(1f)) { form = form.copy(beginners = !form.beginners) }
-                        LightButton("One player per job", form.onePerJob, AppColors.yellow, Modifier.weight(1f)) { form = form.copy(onePerJob = !form.onePerJob) }
-                    }
+                    Spacer(Modifier.height(8.dp))
+                    ToggleRow(BEGINNERS, form.beginners, { form = form.copy(beginners = it) }, sprout)
+                    Divider()
+                    ToggleRow("One player per job", form.onePerJob, { form = form.copy(onePerJob = it) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -171,8 +164,16 @@ internal fun CreateListing(onClose: () -> Unit) {
                     Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                         modes(Modifier.widthIn(max = ModesWidth).fillMaxWidth())
                     }
-                    PostButton(form, posting, Modifier.width(PostWidth))
+                    PostButton(form, posting, available, Modifier.width(PostWidth))
                 }
+            }
+            if (!available) {
+                Text(
+                    "Posting isn't possible right now. Your listing stays here until it is.",
+                    color = AppColors.muted,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
@@ -191,7 +192,7 @@ internal fun CreateListing(onClose: () -> Unit) {
                     comment()
                     conditions()
                 }
-                PostButton(form, posting, Modifier.fillMaxWidth().padding(16.dp))
+                PostButton(form, posting, available, Modifier.fillMaxWidth().padding(16.dp))
             }
         }
     }
@@ -287,7 +288,7 @@ private fun OptionRow(label: String, active: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(shape)
             .background(if (active) AppColors.accent else AppColors.card)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = active, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Text(
@@ -301,21 +302,6 @@ private fun OptionRow(label: String, active: Boolean, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun LightButton(label: String, on: Boolean, color: Color, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .clip(shape)
-            .background(if (on) color.copy(alpha = LIT_ALPHA) else AppColors.card)
-            .border(1.dp, if (on) color else AppColors.line, shape)
-            .toggleable(value = on, role = Role.Switch, onValueChange = { onClick() })
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-    ) {
-        Text(label, color = if (on) color else AppColors.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-    }
-}
 
 @Composable
 private fun NumberField(value: Int?, placeholder: String, max: Int, modifier: Modifier, onChange: (Int?) -> Unit) {
@@ -357,23 +343,30 @@ private fun CommentField(value: String, tooLong: Boolean, onChange: (String) -> 
 }
 
 @Composable
-private fun PostButton(form: RecruitForm, posting: Boolean, modifier: Modifier) {
-    val enabled = form.ready && !posting
+private fun PostButton(form: RecruitForm, posting: Boolean, available: Boolean, modifier: Modifier) {
     val label = when {
         posting -> "Posting…"
+        !available -> "Can't post right now"
         form.tooLong -> "Shorten the comment"
         !form.ready -> "Pick a duty"
         else -> "Post listing"
     }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(50))
-            .background(AppColors.accent)
-            .clickable(enabled = enabled, role = Role.Button) { PartyState.recruit(form) }
-            .padding(vertical = 14.dp),
-    ) {
-        Text(label, color = AppColors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
+    PrimaryButton(label, modifier, enabled = available && form.ready && !posting) { PartyState.recruit(form) }
 }
+
+// Kept across rotation and folding so a half-filled listing isn't lost.
+private val FormSaver = listSaver<RecruitForm, Any?>(
+    save = {
+        listOf(
+            it.mode, it.category, it.duty, it.objective, it.completion, it.loot, ArrayList(it.slots),
+            it.itemLevel, it.password, it.beginners, it.onePerJob, it.noSpectators, it.comment,
+        )
+    },
+    restore = {
+        @Suppress("UNCHECKED_CAST")
+        RecruitForm(
+            it[0] as Int, it[1] as Int, it[2] as Long, it[3] as Int, it[4] as Int, it[5] as Int, it[6] as List<Int>,
+            it[7] as Int, it[8] as Int?, it[9] as Boolean, it[10] as Boolean, it[11] as Boolean, it[12] as String,
+        )
+    },
+)

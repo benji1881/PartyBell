@@ -62,7 +62,7 @@ data class SavedTells(val tells: List<ChatItem>, val viewed: Map<String, Long>)
 data class Challenge(val version: Int, val nonce: ByteArray, val ephemeral: ByteArray)
 
 object Protocol {
-    const val VERSION = 8
+    const val VERSION = 9
 
     fun parse(text: String): Incoming? = try {
         val json = JSONObject(text)

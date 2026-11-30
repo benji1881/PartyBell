@@ -20,12 +20,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -46,6 +48,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -147,19 +150,7 @@ internal fun FilterSheet(
             Divider()
             NavRow("Highlight words", words.joinToString(", ").ifEmpty { "None" }) { wordsSheet = true }
             Spacer(Modifier.height(12.dp))
-            Text(
-                if (count == 1) "Show 1 listing" else "Show $count listings",
-                color = AppColors.onAccent,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(AppColors.accent)
-                    .clickable(onClick = onDismiss)
-                    .padding(vertical = 13.dp),
-            )
+            PrimaryButton(if (count == 1) "Show 1 listing" else "Show $count listings", Modifier.fillMaxWidth(), onClick = onDismiss)
         }
     }
     if (jobsSheet) JobsSheet(fits, picks, jobs, onJobs) { jobsSheet = false }
@@ -213,22 +204,27 @@ internal fun SubSheet(title: String, onDismiss: () -> Unit, content: @Composable
         containerColor = AppColors.background,
     ) {
         Column(Modifier.padding(start = SheetPadding, end = SheetPadding, bottom = 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f))
-                Text(
-                    "Done",
-                    color = AppColors.accent,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
+            SheetHeader(title, onDismiss)
             content()
         }
+    }
+}
+
+@Composable
+internal fun SheetHeader(title: String, onDismiss: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+        Text(title, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f))
+        Text(
+            "Done",
+            color = AppColors.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(50))
+                .clickable(role = Role.Button, onClick = onDismiss)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 
@@ -315,7 +311,7 @@ internal fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, 
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onChange(!on) }
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 6.dp),
     ) {
         if (icon != null) {
@@ -323,7 +319,7 @@ internal fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, 
             Spacer(Modifier.width(10.dp))
         }
         Text(label, color = AppColors.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        AppSwitch(checked = on, onCheckedChange = onChange)
+        AppSwitch(checked = on, onCheckedChange = null)
     }
 }
 

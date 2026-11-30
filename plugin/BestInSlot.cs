@@ -97,7 +97,7 @@ internal sealed class BestInSlot(Configuration config)
         var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
         var equipped = Gear.Ids();
         var melded = Gear.Melded();
-        var names = Melds.Names();
+        var names = Melds.Names;
         var slots = new List<BisSlot>();
         foreach (var (slot, piece) in Placed(set.Slots, equipped).OrderBy(s => s.Key))
         {

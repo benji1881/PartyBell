@@ -82,13 +82,17 @@ internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onL
             CardTitle("BiS")
             Text(bis.label(), color = AppColors.muted, fontSize = 13.sp)
             Spacer(Modifier.weight(1f))
-            if (character != null) Chip(if (bis.link == null) "Add link" else "Change link", bis.link == null, onClick = onLink)
+            when {
+                character == null -> Unit
+                bis.link == null -> PrimaryButton("Add link", onClick = onLink)
+                else -> Chip("Change link", false, onClick = onLink)
+            }
             return@Card
         }
         UpgradesHeader(set, character)
         UpgradeRows(set, character)
         Spacer(Modifier.weight(1f))
-        Line()
+        Divider()
         LinkRow(set, bis.site, onLink)
     }
 }

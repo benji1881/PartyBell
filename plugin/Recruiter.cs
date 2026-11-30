@@ -86,7 +86,8 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
                 var confirm = Addons.Ready(Addons.YesNo);
                 if (confirm != null)
                     confirm->FireCallbackInt(Yes);
-                else if (agent->OwnListingId != 0 || criteria == null)
+                // Only a listing of our own proves it was posted; the window closes before the server answers.
+                else if (agent->OwnListingId != 0)
                     Finish(null);
                 return;
         }

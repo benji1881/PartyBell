@@ -171,6 +171,8 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
 
     private async Task<string> Linked(BisLink link)
     {
+        if (link.TooLong)
+            return Messages.BisLinked(Reason.TooLong, []);
         var (reason, choices) = await bis.Link(link.Link);
         return Messages.BisLinked(reason, choices);
     }

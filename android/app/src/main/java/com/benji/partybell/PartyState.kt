@@ -125,7 +125,8 @@ object PartyState {
             is Joining -> noticesFlow.tryEmit(if (incoming.ok) "Join request sent" else Reasons.join(incoming.reason))
             is QueueUpdate -> queueFlow.value = incoming.status
             is CharacterUpdate -> characterFlow.value = incoming.profile
-            is RecruitUpdate -> recruitFlow.value = incoming.state
+            // A closed recruitment window sends no duties; keep the last list so a picked duty still shows its name.
+            is RecruitUpdate -> recruitFlow.value = incoming.state.let { if (!it.open && it.duties.isEmpty()) it.copy(duties = recruitFlow.value.duties) else it }
             is BisUpdate -> bisFlow.value = incoming.bis
             is BisLinked -> if (incoming.choices.isNotEmpty()) bisChoicesFlow.value = incoming.choices else noticesFlow.tryEmit(if (incoming.ok) "BiS saved" else Reasons.bis(incoming.reason))
             is Recruiting -> {

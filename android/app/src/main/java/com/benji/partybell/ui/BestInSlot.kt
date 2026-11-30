@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -114,6 +115,7 @@ internal fun UpgradeButton(bis: Bis, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(CircleShape)
             .background(color.copy(alpha = TINT))
             .clickable(role = Role.Button, onClickLabel = UPGRADE, onClick = onClick)
@@ -222,7 +224,7 @@ internal fun UpgradesSheet(set: BisSet, site: String, character: Profile?, onCha
             Spacer(Modifier.height(12.dp))
             UpgradeRows(set, character)
             StillToMeld(set, Modifier.padding(top = 14.dp))
-            Line(Modifier.padding(vertical = 14.dp))
+            Divider(Modifier.padding(vertical = 14.dp))
             LinkRow(set, site, onChange)
         }
     }
@@ -233,7 +235,9 @@ internal fun UpgradesSheet(set: BisSet, site: String, character: Profile?, onCha
 internal fun LinkSheet(jobName: String, link: String?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var text by rememberSaveable { mutableStateOf(link.orEmpty()) }
-    val save = { if (PartyState.bisLink(text)) onDismiss() }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    val blank = text.isBlank()
+    val save = { if (!blank && PartyState.bisLink(text)) onDismiss() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -251,17 +255,19 @@ internal fun LinkSheet(jobName: String, link: String?, onDismiss: () -> Unit) {
                     context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.let { text = it.getItemAt(0).coerceToText(context).toString().trim() }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
-                if (link != null) Chip("Remove", false) { if (PartyState.bisLink("")) onDismiss() }
-                Chip("Save", true, onClick = save)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                if (link != null) Chip("Remove", false) { removing = true }
+                PrimaryButton("Save", enabled = !blank, onClick = save)
             }
         }
+    }
+    if (removing) {
+        ConfirmDialog("Remove the BiS link?", "$jobName stops comparing against it.", "Remove", onConfirm = { if (PartyState.bisLink("")) onDismiss() }, onDismiss = { removing = false })
     }
 }
 
 @Composable
 internal fun BisCompare(piece: GearPiece, slot: BisSlot) {
-    Line(Modifier.padding(vertical = 16.dp))
     if (slot.done) {
         Text("Already BiS", color = AppColors.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         SlotMelds(slot, Modifier.padding(top = 8.dp))
@@ -293,7 +299,7 @@ internal fun SetPickSheet(choices: List<BisChoice>, onDismiss: () -> Unit) {
             Text("This sheet has ${choices.size} sets.", color = AppColors.muted, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
             choices.forEachIndexed { index, choice ->
-                if (index > 0) Line()
+                if (index > 0) Divider()
                 Column(
                     Modifier
                         .fillMaxWidth()

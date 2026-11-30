@@ -18,7 +18,9 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
     private const int MaxBytes = 500;
     private const string ReplyPrefix = "/r ";
     private static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(8);
-    private readonly List<(string Text, TaskCompletionSource<string> Done)> undelivered = [];
+    // The game answers a failed tell at once, so an unrelated error rarely lands this soon after posting one.
+    private static readonly TimeSpan ErrorWindow = TimeSpan.FromSeconds(1);
+    private readonly List<(string Text, string To, DateTime Posted, TaskCompletionSource<string> Done)> undelivered = [];
     private string replyTo = "";
 
     public void Received(string from) => replyTo = from;
@@ -37,7 +39,7 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
         var delivery = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var reason = await Services.Framework.RunOnFrameworkThread(() =>
         {
-            undelivered.Add((text, delivery));
+            undelivered.Add((text, say.To, DateTime.UtcNow, delivery));
             return Post(say.Channel, IsReply(say) ? ReplyPrefix + text : line);
         });
         if (reason == null && await Task.WhenAny(delivery.Task, Task.Delay(DeliveryTimeout)) == delivery.Task)
@@ -48,7 +50,16 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
 
     public void Delivered(string text) => Finish(undelivered.FindIndex(t => t.Text == text), "");
 
-    public void Failed(string error) => Finish(undelivered.Count > 0 && error.Length > 0 ? 0 : -1, error);
+    // Error lines don't say which tell they answer: one naming the recipient wins, otherwise only an error right after the only pending tell counts.
+    public void Failed(string error)
+    {
+        if (error.Length == 0)
+            return;
+        var index = undelivered.FindIndex(t => error.Contains(t.To.Split('@')[0], StringComparison.OrdinalIgnoreCase));
+        if (index < 0 && undelivered.Count == 1 && DateTime.UtcNow - undelivered[0].Posted < ErrorWindow)
+            index = 0;
+        Finish(index, error);
+    }
 
     private void Finish(int index, string error)
     {

@@ -127,7 +127,7 @@ fun PartyBellTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun AppSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun AppSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,

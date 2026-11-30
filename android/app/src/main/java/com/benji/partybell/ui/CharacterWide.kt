@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,37 +60,53 @@ private const val RED_ALPHA = 0.12f
 private val ListSlot = 36.dp
 private val CardRing = 84.dp
 private val ExpBar = 180.dp
+private val ThreeColumns = 900.dp
+private val RingGap = 12.dp
+private const val RINGS = 4
 
 @Composable
-internal fun CharacterColumns(character: Profile?, bis: Bis, picked: List<Long>, modifier: Modifier, onSlot: (Int) -> Unit, onPick: () -> Unit, onLink: () -> Unit) {
+internal fun CharacterColumns(character: Profile?, bis: Bis, picked: List<Long>, modifier: Modifier, onSlot: (Int) -> Unit, onPick: () -> Unit, onBis: () -> Unit, onLink: () -> Unit) {
     val repairs = character.repairs()
     val set = bis.set
-    Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
-                GearList("Armour", Armour, character, bis, onSlot)
-                LocationCard(character)
-                CurrencyCard(character, picked, Modifier.weight(1f), onPick)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(MIDDLE).fillMaxHeight()) {
-                Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier.weight(1f)) }
+    BoxWithConstraints(modifier) {
+        val three = maxWidth >= ThreeColumns
+        val middle = if (three) (maxWidth - 24.dp) * MIDDLE / (2 * SIDE + MIDDLE) else (maxWidth - 12.dp) * MIDDLE / (SIDE + MIDDLE)
+        val ring = minOf(CardRing, (middle - 32.dp) / RINGS - RingGap)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
+                    GearList("Armour", Armour, character, bis, onSlot)
+                    if (!three) GearList("Accessories", Accessories, character, bis, onSlot)
+                    LocationCard(character)
+                    CurrencyCard(character, picked, Modifier.weight(1f), onPick)
                 }
-                Card(if (set == null) Modifier.weight(1f) else Modifier) {
-                    Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
-                        GearRings(character, CardRing, bis = bis, onBis = onLink.takeIf { character != null })
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(MIDDLE).fillMaxHeight()) {
+                    Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
+                    if (three) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier.weight(1f)) }
+                        }
+                    } else {
+                        Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier) }
+                    }
+                    Card(if (set == null) Modifier.weight(1f) else Modifier) {
+                        Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
+                            GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null })
+                        }
+                    }
+                    if (repairs > 0) RepairNote(repairs, Modifier.fillMaxWidth().padding(16.dp))
+                    if (set != null) {
+                        StatsCard(set)
+                        SetCard(set, Modifier.weight(1f))
+                    }
+                    if (!three) UpgradesCard(bis, character, Modifier.weight(1f), onLink)
+                }
+                if (three) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
+                        GearList("Accessories", Accessories, character, bis, onSlot)
+                        UpgradesCard(bis, character, Modifier.weight(1f), onLink)
                     }
                 }
-                if (repairs > 0) RepairNote(repairs, Modifier.fillMaxWidth().padding(16.dp))
-                if (set != null) {
-                    StatsCard(set)
-                    SetCard(set, Modifier.weight(1f))
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
-                GearList("Accessories", Accessories, character, bis, onSlot)
-                UpgradesCard(bis, character, Modifier.weight(1f), onLink)
             }
         }
     }
@@ -120,10 +137,10 @@ internal fun GearRings(character: Profile?, size: Dp, modifier: Modifier = Modif
     val gear = character?.gear.orEmpty()
     val condition = if (gear.isEmpty()) 0 else gear.sumOf { it.condition.coerceIn(0, FULL) } / gear.size
     val bonded = gear.count { it.spiritbond >= FULL }
-    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = modifier.fillMaxWidth()) {
-        StatRing(if (character != null) 1f else 0f, AppColors.accent, character?.itemLevel?.toString().orEmpty(), "Item level", size)
-        StatRing(condition / FULL.toFloat(), if (gear.any { it.needsRepair }) AppColors.red else AppColors.accent, "$condition%", "Condition", size)
-        StatRing(if (gear.isEmpty()) 0f else bonded / gear.size.toFloat(), AppColors.yellow, "$bonded/${gear.size}", "Spiritbond full", size)
+    Row(modifier.fillMaxWidth()) {
+        StatRing(if (character != null) 1f else 0f, AppColors.accent, character?.itemLevel?.toString().orEmpty(), "Item level", size, Modifier.weight(1f))
+        StatRing(condition / FULL.toFloat(), if (gear.any { it.needsRepair }) AppColors.red else AppColors.accent, "$condition%", "Condition", size, Modifier.weight(1f))
+        StatRing(if (gear.isEmpty()) 0f else bonded / gear.size.toFloat(), AppColors.yellow, "$bonded/${gear.size}", "Spiritbond full", size, Modifier.weight(1f))
         if (onBis != null) {
             val set = bis.set
             val color = bis.upgradeColor()
@@ -132,15 +149,15 @@ internal fun GearRings(character: Profile?, size: Dp, modifier: Modifier = Modif
                 color,
                 UPGRADE,
                 size,
-                Modifier.clip(CardShape).clickable(role = Role.Button, onClickLabel = UPGRADE, onClick = onBis),
+                Modifier.weight(1f).clip(CardShape).clickable(role = Role.Button, onClickLabel = UPGRADE, onClick = onBis),
             ) { UpgradeArrows(color, size * ARROW_SIZE) }
         }
     }
 }
 
 @Composable
-private fun StatRing(progress: Float, color: Color, value: String, label: String, size: Dp) {
-    StatRing(progress, color, label, size) {
+private fun StatRing(progress: Float, color: Color, value: String, label: String, size: Dp, modifier: Modifier) {
+    StatRing(progress, color, label, size, modifier) {
         Text(
             value,
             fontFamily = Fraunces,
@@ -157,7 +174,7 @@ private fun StatRing(progress: Float, color: Color, label: String, size: Dp, mod
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         Ring(animated(progress, RING_MS), color, size) { content() }
         Spacer(Modifier.height(6.dp))
-        Text(label, color = AppColors.muted, fontSize = 12.sp, maxLines = 1)
+        Text(label, color = AppColors.muted, fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 

@@ -99,6 +99,7 @@ object Reasons {
         "invalid" -> "Not an Etro or xivgear link"
         "not found" -> "Couldn't read that set"
         "wrong job" -> "That set is for another job"
+        "too long" -> "That link is too long"
         OFFLINE -> NOT_CONNECTED
         else -> REQUEST_REFUSED
     }

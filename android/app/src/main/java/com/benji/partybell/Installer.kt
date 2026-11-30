@@ -53,7 +53,11 @@ object Installer {
 
     private fun commit(app: Context, body: ResponseBody): Boolean {
         val installer = app.packageManager.packageInstaller
-        val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+        val id = try {
+            installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+        } catch (_: IOException) {
+            return false
+        }
         return try {
             installer.openSession(id).use { session ->
                 session.openWrite(NAME, 0, body.contentLength()).use { out ->
@@ -68,7 +72,7 @@ object Installer {
         } catch (_: IOException) {
             installer.abandonSession(id)
             false
-        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
             installer.abandonSession(id)
             false
         }

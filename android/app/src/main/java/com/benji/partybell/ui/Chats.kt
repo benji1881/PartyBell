@@ -22,12 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,23 +139,11 @@ fun ChatsScreen(onSettings: () -> Unit, onOpen: (String) -> Unit, selected: Stri
     }
 
     deleting?.let { conversation ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete conversation?") },
-            text = { Text("${ChatChannel.title(conversation)} is cleared on this phone only.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val latest = (messages.filter { it.conversation == conversation } + outbox.filter { it.conversation == conversation })
-                        .maxOfOrNull { it.time } ?: 0L
-                    ChatPrefs.clear(conversation, latest)
-                    deleting = null
-                }) { Text("Delete", color = AppColors.red) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
-            containerColor = AppColors.card,
-            titleContentColor = AppColors.text,
-            textContentColor = AppColors.muted,
-        )
+        ConfirmDialog("Delete conversation?", "${ChatChannel.title(conversation)} is cleared on this phone only.", "Delete", onConfirm = {
+            val latest = (messages.filter { it.conversation == conversation } + outbox.filter { it.conversation == conversation })
+                .maxOfOrNull { it.time } ?: 0L
+            ChatPrefs.clear(conversation, latest)
+        }, onDismiss = { deleting = null })
     }
 }
 

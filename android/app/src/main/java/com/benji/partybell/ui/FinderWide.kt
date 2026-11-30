@@ -112,7 +112,8 @@ private fun CategoryTabs(category: Int, onCategory: (Int) -> Unit) {
     val other = rest.firstOrNull { it.first == category }
     var menu by remember { mutableStateOf(false) }
     Column {
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        Row(Modifier.fadeEdges(scroll.canScrollBackward, scroll.canScrollForward).horizontalScroll(scroll)) {
             shown.forEach { (id, label) -> UnderlineTab(label, id == category) { onCategory(id) } }
             Box {
                 UnderlineTab(other?.second ?: "More", other != null, Icons.Filled.ArrowDropDown) { menu = true }
@@ -193,20 +194,7 @@ private fun SideSheet(title: String, onDismiss: () -> Unit, content: @Composable
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f))
-                    Text(
-                        "Done",
-                        color = AppColors.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
+                SheetHeader(title, onDismiss)
                 content()
             }
         }

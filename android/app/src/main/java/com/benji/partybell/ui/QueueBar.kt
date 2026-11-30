@@ -26,12 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -224,21 +222,7 @@ private fun Details(status: QueueStatus, others: List<String>, elapsed: Long, to
 
 @Composable
 private fun LeaveDialog(status: QueueStatus, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Leave the queue?") },
-        text = { Text(status.duties.joinToString(", ")) },
-        confirmButton = {
-            TextButton(onClick = {
-                onDismiss()
-                PartyState.duty(DutyAction.LEAVE)
-            }) { Text("Leave", color = AppColors.red) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        containerColor = AppColors.card,
-        titleContentColor = AppColors.text,
-        textContentColor = AppColors.muted,
-    )
+    ConfirmDialog("Leave the queue?", status.duties.joinToString(", "), "Leave", onConfirm = { PartyState.duty(DutyAction.LEAVE) }, onDismiss = onDismiss)
 }
 
 @Composable

@@ -94,7 +94,7 @@ private const val MILLION = 1_000_000L
 private const val SHORT_DIGITS = 3
 private val HeroTile = 64.dp
 private val HeroGap = 5.dp
-internal val SlotSize = 44.dp
+internal val SlotSize = 48.dp
 private val SheetSlotSize = 48.dp
 private val Ink = Color(0xFF2B2F2A)
 
@@ -163,20 +163,21 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
         }
     }
 
+    val onBis = { if (bis.set != null) upgrades = true else linking = true }
     Column(Modifier.fillMaxSize()) {
         Header("Character", onSettings) { StatusLine(status) }
         when {
             status != Status.Connected -> Empty(Reasons.NOT_CONNECTED, Modifier.weight(1f))
             current == null && idle -> Empty("Log in to a character in the game", Modifier.weight(1f))
-            tabletop != null -> CharacterTabletop(current, tabletop, picked, slot, Modifier.weight(1f), onSlot = { slot = it.takeIf { it != slot } }, onPick = { picking = true })
-            wide -> CharacterColumns(current, bis, picked, Modifier.weight(1f), onSlot = { slot = it }, onPick = { picking = true }, onLink = { linking = true })
+            tabletop != null -> CharacterTabletop(current, tabletop, bis, picked, slot, Modifier.weight(1f), onSlot = { slot = it.takeIf { it != slot } }, onPick = { picking = true }, onBis = onBis)
+            wide -> CharacterColumns(current, bis, picked, Modifier.weight(1f), onSlot = { slot = it }, onPick = { picking = true }, onBis = onBis, onLink = { linking = true })
             else -> Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
             ) {
                 HeroCard(current, picked, onPick = { picking = true })
                 LocationCard(current)
-                GearCard(current, bis, onSlot = { slot = it }, onBis = { if (bis.set != null) upgrades = true else linking = true })
+                GearCard(current, bis, onSlot = { slot = it }, onBis = onBis)
             }
         }
     }
@@ -212,7 +213,7 @@ private fun HeroCard(character: Profile?, picked: List<Long>, onPick: () -> Unit
                 }
             }
         }
-        Line()
+        Divider()
         val shown = character.shown(picked)
         Row(
             horizontalArrangement = Arrangement.Center,
@@ -445,8 +446,11 @@ private fun GearSheet(piece: GearPiece, info: SlotInfo, bis: BisSlot?, onDismiss
                     }
                 }
             }
-            bis?.let { BisCompare(piece, it) }
-            Line(Modifier.padding(vertical = 16.dp))
+            bis?.let {
+                Divider(Modifier.padding(vertical = 16.dp))
+                BisCompare(piece, it)
+            }
+            Divider(Modifier.padding(vertical = 16.dp))
             PieceMeters(piece)
             if (piece.spiritbond >= FULL) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
@@ -533,11 +537,6 @@ private fun CurrencySheet(currencies: List<Currency>, picked: List<Long>, onPick
             }
         }
     }
-}
-
-@Composable
-internal fun Line(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(1.dp).background(AppColors.line))
 }
 
 @Composable

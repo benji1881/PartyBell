@@ -21,7 +21,12 @@ internal static class Melds
         return ids;
     }
 
-    public static Dictionary<uint, BisMeld> Names()
+    private static Dictionary<uint, BisMeld>? names;
+
+    // Game data doesn't change while the game runs, so the names are read once.
+    public static Dictionary<uint, BisMeld> Names => names ??= ReadNames();
+
+    private static Dictionary<uint, BisMeld> ReadNames()
     {
         var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
         var names = new Dictionary<uint, BisMeld>();

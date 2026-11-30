@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -58,6 +59,9 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -97,6 +101,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -128,6 +133,7 @@ import kotlinx.coroutines.delay
 // Small building blocks shared by several screens.
 
 private val OpenSlot = Color(0xFFB9B4A8)
+private const val DISABLED_ALPHA = 0.45f
 
 @Composable
 fun Badge(count: Int, modifier: Modifier = Modifier) {
@@ -222,6 +228,7 @@ fun CircleButton(icon: ImageVector, description: String, onClick: () -> Unit, mo
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(40.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
@@ -266,8 +273,24 @@ internal fun NavRow(label: String, value: String, modifier: Modifier = Modifier,
 }
 
 @Composable
-internal fun Divider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.line))
+internal fun Divider(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(AppColors.line))
+}
+
+@Composable
+internal fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .clip(RoundedCornerShape(50))
+            .background(AppColors.accent)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(label, color = AppColors.onAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
@@ -301,3 +324,22 @@ fun Modifier.fadeEdges(start: Boolean, end: Boolean, vertical: Boolean = false) 
         if (start) edge(0f, fade)
         if (end) edge(length, length - fade)
     }
+
+@Composable
+internal fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onConfirm()
+            }) { Text(action, color = AppColors.red) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        containerColor = AppColors.card,
+        titleContentColor = AppColors.text,
+        textContentColor = AppColors.muted,
+    )
+}
