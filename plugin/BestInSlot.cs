@@ -9,7 +9,7 @@ using Sheets = Lumina.Excel.Sheets;
 
 namespace PartyBell;
 
-internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis);
+internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis, IReadOnlyList<BisStat> Relic);
 
 internal sealed record BisItem(string Name, uint Icon);
 
@@ -22,6 +22,8 @@ internal sealed class BestInSlot(Configuration config)
 {
     private const string WrongJob = "wrong job";
     private const string Pick = "pick";
+    private const string HqSuffix = " (HQ)";
+    private const string NqSuffix = " (NQ)";
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
     private static readonly int[] Rings = [11, 12];
 
@@ -44,15 +46,24 @@ internal sealed class BestInSlot(Configuration config)
         var set = picks.TryRemove(id, out var picked) ? sets[id] = picked : await Load(id);
         if (set == null)
             return (Reason.NotFound, []);
-        if (set.Job != job)
-            return (WrongJob, []);
         if (set.Choices.Count > 0)
         {
+            var options = set.Choices.Where(c => c.Set.Job == job).ToList();
+            if (options.Count == 0)
+                return (WrongJob, []);
+            if (options.Count == 1)
+            {
+                sets[options[0].Choice.Link] = options[0].Set;
+                await Save(job, options[0].Choice.Link);
+                return (null, []);
+            }
             picks.Clear();
-            foreach (var (choice, choiceSet) in set.Choices)
+            foreach (var (choice, choiceSet) in options)
                 picks[choice.Link] = choiceSet;
-            return (Pick, set.Choices.Select(c => c.Choice).ToList());
+            return (Pick, options.Select(c => c.Choice).ToList());
         }
+        if (set.Job != job)
+            return (WrongJob, []);
         await Save(job, id);
         return (null, []);
     }
@@ -97,6 +108,7 @@ internal sealed class BestInSlot(Configuration config)
         var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
         var equipped = Gear.Ids();
         var melded = Gear.Melded();
+        var high = Gear.HighQuality();
         var names = Melds.Names;
         var slots = new List<BisSlot>();
         foreach (var (slot, piece) in Placed(set.Slots, equipped).OrderBy(s => s.Key))
@@ -104,7 +116,10 @@ internal sealed class BestInSlot(Configuration config)
             if (items.GetRowOrDefault(piece.Item) is { } item)
             {
                 var now = Named(melded.GetValueOrDefault(slot) ?? [], names);
-                slots.Add(new BisSlot(slot, item.Name.ExtractText(), (int)item.LevelItem.RowId, item.Icon, equipped.GetValueOrDefault(slot) == piece.Item, now, Named(piece.Melds, names)));
+                var worn = equipped.GetValueOrDefault(slot) == piece.Item;
+                var quality = !item.CanBeHq || high.Contains(slot) != piece.Nq;
+                var name = item.Name.ExtractText() + (worn && !quality ? piece.Nq ? NqSuffix : HqSuffix : "");
+                slots.Add(new BisSlot(slot, name, (int)item.LevelItem.RowId, item.Icon, worn && quality, now, Named(piece.Melds, names), piece.Relic.Select(r => new BisStat(ItemStats.Name(r.Key), r.Value)).ToList()));
             }
         }
         var food = items.GetRowOrDefault(set.Food) is { } meal ? new BisItem(meal.Name.ExtractText(), meal.Icon) : null;

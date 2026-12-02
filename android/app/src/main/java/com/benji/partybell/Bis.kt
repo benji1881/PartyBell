@@ -1,7 +1,8 @@
 package com.benji.partybell
 
 // The linked best in slot set for the current job, compared with what is equipped.
-data class BisSlot(val slot: Int, val name: String, val level: Int, val icon: Long, val done: Boolean, val now: List<BisMeld>, val bis: List<BisMeld>)
+// A relic has no materia, so its picked substats come in relic instead of melds.
+data class BisSlot(val slot: Int, val name: String, val level: Int, val icon: Long, val done: Boolean, val now: List<BisMeld>, val bis: List<BisMeld>, val relic: List<BisStat> = emptyList())
 
 data class BisItem(val name: String, val icon: Long)
 

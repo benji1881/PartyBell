@@ -13,6 +13,7 @@ internal static partial class Etro
 {
     private const string Api = "https://etro.gg/api/";
     private const string Site = "https://etro.gg/gearset/";
+    private const int RelicParams = 6;
 
     private static readonly (string Key, int Slot, string Side)[] SlotKeys =
     [
@@ -35,10 +36,29 @@ internal static partial class Etro
         foreach (var (key, slot, side) in SlotKeys)
         {
             if (root.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.Number)
-                slots[slot] = new BisPiece(item.GetUInt32(), Sockets(materia, item.GetUInt32().ToString(CultureInfo.InvariantCulture), side));
+                slots[slot] = new BisPiece(item.GetUInt32(), Sockets(materia, item.GetUInt32().ToString(CultureInfo.InvariantCulture), side), BisPiece.NoRelic);
+            else if (root.TryGetProperty("relics", out var relics) && relics.ValueKind == JsonValueKind.Object &&
+                     relics.TryGetProperty(key, out var relic) && relic.ValueKind == JsonValueKind.String && await Relic(relic.GetString()!) is { } piece)
+                slots[slot] = piece;
         }
         var food = root.TryGetProperty("food", out var foodId) && foodId.ValueKind == JsonValueKind.Number ? await FoodItem(foodId.GetUInt32()) : 0;
         return new GearSet(root.GetProperty("job").GetUInt32(), root.GetProperty("name").GetString() ?? "", slots, food, []);
+    }
+
+    // Etro keeps a relic apart from the other gear, with its picked substats as up to six param and value pairs.
+    private static async Task<BisPiece?> Relic(string id)
+    {
+        using var relic = await Get($"relic/{Uri.EscapeDataString(id)}/");
+        if (relic == null || !relic.RootElement.TryGetProperty("baseItem", out var item) || !item.TryGetProperty("id", out var itemId))
+            return null;
+        var stats = new Dictionary<uint, int>();
+        for (var i = 0; i < RelicParams; i++)
+        {
+            if (relic.RootElement.TryGetProperty($"param{i}", out var param) && param.ValueKind == JsonValueKind.Number &&
+                relic.RootElement.TryGetProperty($"param{i}Value", out var value) && value.ValueKind == JsonValueKind.Number && value.GetInt32() > 0)
+                stats[param.GetUInt32()] = value.GetInt32();
+        }
+        return new BisPiece(itemId.GetUInt32(), [], stats);
     }
 
     private static async Task<uint> FoodItem(uint id)

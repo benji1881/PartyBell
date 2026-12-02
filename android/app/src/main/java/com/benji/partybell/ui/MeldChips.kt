@@ -42,13 +42,16 @@ private val StatShort = mapOf(
     "Spell Speed" to "SpS", "Tenacity" to "Ten", "Piety" to "Pie",
 )
 
-private fun stat(meld: BisMeld) = StatShort[meld.stat] ?: meld.stat
+private fun stat(name: String) = StatShort[name] ?: name
+
+private fun stat(meld: BisMeld) = stat(meld.stat)
 
 private fun short(meld: BisMeld) = "${stat(meld)} +${meld.value}"
 
 @Composable
 internal fun SlotMelds(slot: BisSlot, modifier: Modifier = Modifier) {
-    if (slot.done) Tags(slot.chips(), modifier) { ChipTag(it) }
+    if (slot.relic.isNotEmpty()) Tags(slot.relic, modifier) { Tag("${stat(it.name)} ${it.value}", AppColors.text, AppColors.muted.copy(alpha = TINT)) }
+    else if (slot.done) Tags(slot.chips(), modifier) { ChipTag(it) }
     else Tags(slot.needed(), modifier) { Tag(if (it.count > 1) "${short(it.meld)} ×${it.count}" else short(it.meld), AppColors.accent, dashed = true) }
 }
 

@@ -358,7 +358,7 @@ object Protocol {
 
     private fun bis(json: JSONObject) = BisSet(
         name = json.optString("name"),
-        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done"), melds(it, "now"), melds(it, "bis")) }.sortedBy { it.slot },
+        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done"), melds(it, "now"), melds(it, "bis"), stats(it, "relic")) }.sortedBy { it.slot },
         food = json.optJSONObject("food")?.let { BisItem(it.optString("name"), it.optLong("icon")) },
         gcd = json.optDouble("gcd"),
         stats = bisStats(json),
@@ -366,7 +366,9 @@ object Protocol {
 
     private fun melds(json: JSONObject, key: String) = objects(json, key).map { BisMeld(it.optString("name"), it.optLong("icon"), it.optString("stat"), it.optInt("value")) }
 
-    private fun bisStats(json: JSONObject): List<BisStat> = objects(json, "stats").map { BisStat(it.optString("name"), it.optInt("value")) }
+    private fun bisStats(json: JSONObject): List<BisStat> = stats(json, "stats")
+
+    private fun stats(json: JSONObject, key: String) = objects(json, key).map { BisStat(it.optString("name"), it.optInt("value")) }
 
     private fun objects(json: JSONObject, key: String): List<JSONObject> {
         val array = json.optJSONArray(key) ?: return emptyList()

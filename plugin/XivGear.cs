@@ -25,6 +25,8 @@ internal static partial class XivGear
         [CurrentStats.SkillSpeed] = "skillspeed", [CurrentStats.SpellSpeed] = "spellspeed", [CurrentStats.Tenacity] = "tenacity", [CurrentStats.Piety] = "piety",
     };
 
+    private static readonly Dictionary<string, uint> StatParams = StatKeys.ToDictionary(s => s.Value, s => s.Key);
+
     private static readonly (string Key, int Slot)[] SlotKeys =
     [
         ("Weapon", 0), ("OffHand", 1), ("Head", 2), ("Body", 3), ("Hand", 4), ("Legs", 6), ("Feet", 7),
@@ -55,10 +57,10 @@ internal static partial class XivGear
             .ToList();
         if (filled.Count == 0)
             return null;
-        var job = Job(root.GetProperty("job").GetString());
+        var sheetJob = root.GetProperty("job").GetString();
         var level = root.TryGetProperty("level", out var lvl) && lvl.ValueKind == JsonValueKind.Number ? lvl.GetUInt32() : 0;
-        var choices = filled.Count == 1 ? [] : filled.Select(s => (Choice(key, s.Set, s.Index, job, level), Read(s.Set, job.RowId, []))).ToList();
-        return Read(filled[0].Set, job.RowId, choices);
+        var choices = filled.Count == 1 ? [] : filled.Select(s => (Choice(key, s.Set, s.Index, SetJob(s.Set, sheetJob), level), Read(s.Set, SetJob(s.Set, sheetJob).RowId, []))).ToList();
+        return Read(filled[0].Set, SetJob(filled[0].Set, sheetJob).RowId, choices);
     }
 
     private static GearSet Read(JsonElement set, uint job, IReadOnlyList<(BisChoice Choice, GearSet Set)> choices)
@@ -72,11 +74,19 @@ internal static partial class XivGear
             var melds = item.TryGetProperty("materia", out var materia)
                 ? materia.EnumerateArray().Where(m => m.TryGetProperty("id", out var meld) && meld.GetInt64() > 0).Select(m => m.GetProperty("id").GetUInt32()).ToList()
                 : [];
-            slots[slot] = new BisPiece(id.GetUInt32(), melds);
+            var nq = item.TryGetProperty("forceNq", out var forceNq) && forceNq.ValueKind == JsonValueKind.True;
+            slots[slot] = new BisPiece(id.GetUInt32(), melds, Relic(item), nq);
         }
         var food = set.TryGetProperty("food", out var foodId) && foodId.ValueKind == JsonValueKind.Number && foodId.GetInt64() > 0 ? foodId.GetUInt32() : 0;
         return new GearSet(job, Name(set), slots, food, choices);
     }
+
+    private static IReadOnlyDictionary<uint, int> Relic(JsonElement item) =>
+        item.TryGetProperty("relicStats", out var stats) && stats.ValueKind == JsonValueKind.Object
+            ? stats.EnumerateObject()
+                .Where(s => StatParams.ContainsKey(s.Name) && s.Value.ValueKind == JsonValueKind.Number && s.Value.GetDouble() > 0)
+                .ToDictionary(s => StatParams[s.Name], s => (int)s.Value.GetDouble())
+            : BisPiece.NoRelic;
 
     private static string Name(JsonElement set) => set.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "";
 
@@ -91,6 +101,10 @@ internal static partial class XivGear
 
     private static int Stat(JsonElement computed, string name) =>
         computed.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? (int)value.GetDouble() : 0;
+
+    // A multi-job sheet names the job on each set, the sheet's own job is the first one.
+    private static Sheets.ClassJob SetJob(JsonElement set, string? sheetJob) =>
+        Job(set.TryGetProperty("jobOverride", out var job) && job.ValueKind == JsonValueKind.String && job.GetString() is { Length: > 0 } name ? name : sheetJob);
 
     private static Sheets.ClassJob Job(string? abbreviation) =>
         Services.DataManager.GetExcelSheet<Sheets.ClassJob>(ClientLanguage.English).FirstOrDefault(j => j.Abbreviation.ExtractText() == abbreviation);

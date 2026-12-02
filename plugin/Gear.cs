@@ -28,6 +28,9 @@ internal static unsafe class Gear
 
     public static Dictionary<int, uint> Ids() => Equipped().ToDictionary(e => e.Index, e => e.Item.RowId);
 
+    public static HashSet<int> HighQuality() =>
+        Equipped().Where(e => e.Slot.Flags.HasFlag(InventoryItem.ItemFlags.HighQuality)).Select(e => e.Index).ToHashSet();
+
     public static Dictionary<int, List<uint>> Melded() => Equipped().ToDictionary(e => e.Index, e => Melds.Ids(e.Slot));
 
     public static List<GearPiece> Read()
