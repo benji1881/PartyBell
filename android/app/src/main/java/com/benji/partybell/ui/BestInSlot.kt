@@ -157,7 +157,7 @@ internal fun UpgradesHeader(set: BisSet, character: Profile?) {
         Text(if (left == 0) "Full BiS" else "${pieceCount(left)} from BiS", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text)
         val gain = set.levelGain(character)
         Text(
-            listOfNotNull(character?.jobName, if (gain > 0) "Full BiS adds +$gain item level" else null).joinToString(" · "),
+            listOfNotNull(character?.jobName, if (gain > 0) "Full BiS adds +$gain item level" else null, if (set.gain > 0) "≈ ${percent(set.gain)} damage" else null).joinToString(" · "),
             color = AppColors.muted,
             fontSize = 13.sp,
         )
@@ -172,12 +172,21 @@ internal fun UpgradeRows(set: BisSet, character: Profile?) {
         if (get.isNotEmpty()) CardTitle("Pieces to get · ${get.size}")
         get.forEach { slot ->
             val gain = set.gain(character, slot)
-            UpgradeRow(slot, "${slotLabel(slot)} · ${slot.level - gain} → ${slot.level}") { Gain(gain) }
+            UpgradeRow(slot, "${slotLabel(slot)} · ${slot.level - gain} → ${slot.level}") {
+                if (slot.gain > 0) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Gain(percent(slot.gain))
+                        Text("+$gain ilvl", color = AppColors.muted, fontSize = 11.sp)
+                    }
+                } else Gain("+$gain")
+            }
         }
         if (fix.isNotEmpty()) CardTitle("Melds to fix · ${fix.size}", Modifier.padding(top = 8.dp))
-        fix.forEach { UpgradeRow(it, slotLabel(it)) {} }
+        fix.forEach { UpgradeRow(it, slotLabel(it)) { if (it.gain > 0) Gain(percent(it.gain)) } }
     }
 }
+
+private fun percent(gain: Double) = "+" + String.format(Locale.ROOT, "%.1f", gain) + "%"
 
 private fun slotLabel(slot: BisSlot) = AllSlots.firstOrNull { it.index == slot.slot }?.label.orEmpty()
 
@@ -198,8 +207,8 @@ private fun UpgradeRow(slot: BisSlot, detail: String, end: @Composable () -> Uni
 }
 
 @Composable
-private fun Gain(gain: Int) {
-    Text("+$gain", color = AppColors.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
+private fun Gain(text: String) {
+    Text(text, color = AppColors.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
 }
 
 @Composable
@@ -281,7 +290,7 @@ internal fun BisCompare(piece: GearPiece, slot: BisSlot) {
             Text(slot.name, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("Now ${piece.level} → ${slot.level}", color = AppColors.muted, fontSize = 12.sp)
         }
-        Gain((slot.level - piece.level).coerceAtLeast(0))
+        Gain("+${(slot.level - piece.level).coerceAtLeast(0)}")
     }
     SlotMelds(slot, Modifier.padding(top = 8.dp))
 }

@@ -30,13 +30,12 @@ internal static class ItemStats
 
     public static List<ItemStat> Header(Sheets.Item item, InventoryItem slot)
     {
-        var special = Special(item, slot);
+        var special = Special(item, High(slot));
         ItemStat Stat(uint param, int value) => new(Name(param), (value + special.GetValueOrDefault(param)).ToString(CultureInfo.InvariantCulture));
         if (item.DamagePhys > 0 || item.DamageMag > 0)
         {
-            var magic = item.DamageMag > item.DamagePhys;
-            var param = magic ? MagicDamage : PhysicalDamage;
-            var damage = (magic ? item.DamageMag : item.DamagePhys) + special.GetValueOrDefault(param);
+            var param = item.DamageMag > item.DamagePhys ? MagicDamage : PhysicalDamage;
+            var damage = WeaponDamage(item, High(slot));
             var auto = Math.Floor(damage * item.Delayms / AttackDelay * Hundredths) / Hundredths;
             return [new(Name(param), damage.ToString(CultureInfo.InvariantCulture)), new(AutoAttack, auto.ToString("F2", CultureInfo.InvariantCulture)), new(Name(Delay), (item.Delayms / Millis).ToString("F2", CultureInfo.InvariantCulture))];
         }
@@ -47,33 +46,52 @@ internal static class ItemStats
         return [];
     }
 
-    public static List<ItemBonus> Bonuses(Sheets.Item item, InventoryItem slot)
-    {
-        var totals = new Dictionary<uint, int>();
-        for (var i = 0; i < item.BaseParam.Count; i++)
-            Add(totals, item.BaseParam[i].RowId, item.BaseParamValue[i]);
-        foreach (var (param, value) in Special(item, slot))
-            Add(totals, param, value);
+    public static List<ItemBonus> Bonuses(Sheets.Item item, InventoryItem slot) =>
+        Totals(item, slot).Where(t => !HeaderParams.Contains(t.Key)).Select(t => new ItemBonus(Name(t.Key), t.Value)).ToList();
 
-        var melded = new Dictionary<uint, int>();
+    public static Dictionary<uint, int> Totals(Sheets.Item item, InventoryItem slot)
+    {
+        var melds = new List<(uint, int)>();
         var materia = Services.DataManager.GetExcelSheet<Sheets.Materia>();
         for (var i = 0; i < slot.Materia.Length; i++)
         {
             if (slot.Materia[i] != 0 && materia.GetRowOrDefault(slot.Materia[i]) is { } row && slot.MateriaGrades[i] < row.Value.Count)
-                Add(melded, row.BaseParam.RowId, row.Value[slot.MateriaGrades[i]]);
+                melds.Add((row.BaseParam.RowId, row.Value[slot.MateriaGrades[i]]));
         }
+        return Totals(item, High(slot), melds);
+    }
+
+    public static Dictionary<uint, int> Totals(Sheets.Item item, bool high, IEnumerable<(uint Param, int Value)> melds)
+    {
+        var totals = new Dictionary<uint, int>();
+        for (var i = 0; i < item.BaseParam.Count; i++)
+            Add(totals, item.BaseParam[i].RowId, item.BaseParamValue[i]);
+        foreach (var (param, value) in Special(item, high))
+            Add(totals, param, value);
+
+        var melded = new Dictionary<uint, int>();
+        foreach (var (param, value) in melds)
+            Add(melded, param, value);
         foreach (var (param, value) in melded)
         {
             var total = totals.GetValueOrDefault(param);
             totals[param] = Math.Max(total, Math.Min(total + value, Cap(item, param)));
         }
-        return totals.Where(t => !HeaderParams.Contains(t.Key)).Select(t => new ItemBonus(Name(t.Key), t.Value)).ToList();
+        return totals;
     }
 
-    private static Dictionary<uint, int> Special(Sheets.Item item, InventoryItem slot)
+    public static int WeaponDamage(Sheets.Item item, bool high)
+    {
+        var magic = item.DamageMag > item.DamagePhys;
+        return (magic ? item.DamageMag : item.DamagePhys) + Special(item, high).GetValueOrDefault(magic ? MagicDamage : PhysicalDamage);
+    }
+
+    public static bool High(InventoryItem slot) => slot.Flags.HasFlag(InventoryItem.ItemFlags.HighQuality);
+
+    private static Dictionary<uint, int> Special(Sheets.Item item, bool high)
     {
         var special = new Dictionary<uint, int>();
-        if (!slot.Flags.HasFlag(InventoryItem.ItemFlags.HighQuality))
+        if (!high)
             return special;
         for (var i = 0; i < item.BaseParamSpecial.Count; i++)
             Add(special, item.BaseParamSpecial[i].RowId, item.BaseParamValueSpecial[i]);

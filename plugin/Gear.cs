@@ -31,6 +31,9 @@ internal static unsafe class Gear
     public static HashSet<int> HighQuality() =>
         Equipped().Where(e => e.Slot.Flags.HasFlag(InventoryItem.ItemFlags.HighQuality)).Select(e => e.Index).ToHashSet();
 
+    public static Dictionary<int, PieceStats> Stats() =>
+        Equipped().ToDictionary(e => e.Index, e => new PieceStats(ItemStats.Totals(e.Item, e.Slot), e.Index == 0 ? ItemStats.WeaponDamage(e.Item, ItemStats.High(e.Slot)) : 0));
+
     public static Dictionary<int, List<uint>> Melded() => Equipped().ToDictionary(e => e.Index, e => Melds.Ids(e.Slot));
 
     public static List<GearPiece> Read()

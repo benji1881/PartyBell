@@ -6,6 +6,8 @@ namespace PartyBell;
 
 internal sealed record BisMeld(string Name, uint Icon, string Stat, int Value);
 
+internal sealed record MeldStat(uint Param, int Value);
+
 // Reads the materia melded into a piece and names materia items.
 internal static class Melds
 {
@@ -22,22 +24,46 @@ internal static class Melds
     }
 
     private static Dictionary<uint, BisMeld>? names;
+    private static Dictionary<uint, MeldStat>? stats;
 
-    // Game data doesn't change while the game runs, so the names are read once.
-    public static Dictionary<uint, BisMeld> Names => names ??= ReadNames();
-
-    private static Dictionary<uint, BisMeld> ReadNames()
+    // Game data doesn't change while the game runs, so materia items are read once.
+    public static Dictionary<uint, BisMeld> Names
     {
+        get
+        {
+            Read();
+            return names!;
+        }
+    }
+
+    public static Dictionary<uint, MeldStat> Stats
+    {
+        get
+        {
+            Read();
+            return stats!;
+        }
+    }
+
+    private static void Read()
+    {
+        if (names != null && stats != null)
+            return;
         var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
-        var names = new Dictionary<uint, BisMeld>();
+        var readNames = new Dictionary<uint, BisMeld>();
+        var readStats = new Dictionary<uint, MeldStat>();
         foreach (var row in Services.DataManager.GetExcelSheet<Sheets.Materia>())
         {
             for (var grade = 0; grade < row.Item.Count && grade < row.Value.Count; grade++)
             {
                 if (row.Item[grade].RowId != 0 && items.GetRowOrDefault(row.Item[grade].RowId) is { } item)
-                    names[item.RowId] = new BisMeld(item.Name.ExtractText(), item.Icon, ItemStats.Name(row.BaseParam.RowId), row.Value[grade]);
+                {
+                    readNames[item.RowId] = new BisMeld(item.Name.ExtractText(), item.Icon, ItemStats.Name(row.BaseParam.RowId), row.Value[grade]);
+                    readStats[item.RowId] = new MeldStat(row.BaseParam.RowId, row.Value[grade]);
+                }
             }
         }
-        return names;
+        stats = readStats;
+        names = readNames;
     }
 }

@@ -9,13 +9,13 @@ using Sheets = Lumina.Excel.Sheets;
 
 namespace PartyBell;
 
-internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis, IReadOnlyList<BisStat> Relic);
+internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis, IReadOnlyList<BisStat> Relic, double Gain);
 
 internal sealed record BisItem(string Name, uint Icon);
 
 internal sealed record BisStat(string Name, int Value);
 
-internal sealed record BisView(string Name, IReadOnlyList<BisSlot> Slots, BisItem? Food, double Gcd, IReadOnlyList<BisStat> Stats);
+internal sealed record BisView(string Name, IReadOnlyList<BisSlot> Slots, BisItem? Food, double Gcd, IReadOnlyList<BisStat> Stats, double Gain);
 
 // Keeps a best in slot set per job and compares it with what is equipped.
 internal sealed class BestInSlot(Configuration config)
@@ -110,20 +110,38 @@ internal sealed class BestInSlot(Configuration config)
         var melded = Gear.Melded();
         var high = Gear.HighQuality();
         var names = Melds.Names;
+        var worn = Gear.Stats();
+        var now = Damage.Estimate(worn.Values);
+        var full = new Dictionary<int, PieceStats>(worn);
         var slots = new List<BisSlot>();
         foreach (var (slot, piece) in Placed(set.Slots, equipped).OrderBy(s => s.Key))
         {
             if (items.GetRowOrDefault(piece.Item) is { } item)
             {
-                var now = Named(melded.GetValueOrDefault(slot) ?? [], names);
-                var worn = equipped.GetValueOrDefault(slot) == piece.Item;
+                var stats = Stats(slot, piece, item);
+                full[slot] = stats;
+                var swapped = new Dictionary<int, PieceStats>(worn) { [slot] = stats };
+                var current = Named(melded.GetValueOrDefault(slot) ?? [], names);
+                var wearing = equipped.GetValueOrDefault(slot) == piece.Item;
                 var quality = !item.CanBeHq || high.Contains(slot) != piece.Nq;
-                var name = item.Name.ExtractText() + (worn && !quality ? piece.Nq ? NqSuffix : HqSuffix : "");
-                slots.Add(new BisSlot(slot, name, (int)item.LevelItem.RowId, item.Icon, worn && quality, now, Named(piece.Melds, names), piece.Relic.Select(r => new BisStat(ItemStats.Name(r.Key), r.Value)).ToList()));
+                var name = item.Name.ExtractText() + (wearing && !quality ? piece.Nq ? NqSuffix : HqSuffix : "");
+                var relic = piece.Relic.Select(r => new BisStat(ItemStats.Name(r.Key), r.Value)).ToList();
+                slots.Add(new BisSlot(slot, name, (int)item.LevelItem.RowId, item.Icon, wearing && quality, current, Named(piece.Melds, names), relic, Damage.Gain(now, Damage.Estimate(swapped.Values))));
             }
         }
         var food = items.GetRowOrDefault(set.Food) is { } meal ? new BisItem(meal.Name.ExtractText(), meal.Icon) : null;
-        return new BisView(set.Name, slots, food, CurrentStats.Gcd(), CurrentStats.Read());
+        return new BisView(set.Name, slots, food, CurrentStats.Gcd(), CurrentStats.Read(), Damage.Gain(now, Damage.Estimate(full.Values)));
+    }
+
+    private static PieceStats Stats(int slot, BisPiece piece, Sheets.Item item)
+    {
+        var high = item.CanBeHq && !piece.Nq;
+        var meldStats = Melds.Stats;
+        var melds = piece.Melds.Where(meldStats.ContainsKey).Select(id => (meldStats[id].Param, meldStats[id].Value));
+        var totals = ItemStats.Totals(item, high, melds);
+        foreach (var (param, value) in piece.Relic)
+            totals[param] = totals.GetValueOrDefault(param) + value;
+        return new PieceStats(totals, slot == 0 ? ItemStats.WeaponDamage(item, high) : 0);
     }
 
     private static Dictionary<int, BisPiece> Placed(IReadOnlyDictionary<int, BisPiece> slots, IReadOnlyDictionary<int, uint> equipped)
