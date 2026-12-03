@@ -121,8 +121,8 @@ internal sealed class BestInSlot(Configuration config)
                 var stats = Stats(slot, piece, item);
                 full[slot] = stats;
                 var swapped = new Dictionary<int, PieceStats>(worn) { [slot] = stats };
-                var current = Named(melded.GetValueOrDefault(slot) ?? [], names);
                 var wearing = equipped.GetValueOrDefault(slot) == piece.Item;
+                var current = wearing ? Named(melded.GetValueOrDefault(slot) ?? [], names) : [];
                 var quality = !item.CanBeHq || high.Contains(slot) != piece.Nq;
                 var name = item.Name.ExtractText() + (wearing && !quality ? piece.Nq ? NqSuffix : HqSuffix : "");
                 var relic = piece.Relic.Select(r => new BisStat(ItemStats.Name(r.Key), r.Value)).ToList();
