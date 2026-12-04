@@ -30,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.benji.partybell.Reasons
@@ -43,7 +45,8 @@ private val ChipShape = RoundedCornerShape(50)
 
 @Composable
 fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: Modifier = Modifier, to: String = "") {
-    var text by rememberSaveable(channel, to) { mutableStateOf("") }
+    var field by rememberSaveable(channel, to, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    val text = field.text
     val message = PartyState.clean(text)
     val problem = PartyState.problem(message, channel, to)
     val canSend = enabled && message.isNotEmpty() && problem == null
@@ -76,7 +79,7 @@ fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: M
                             .clip(ChipShape)
                             .background(AppColors.card)
                             .border(1.dp, AppColors.line, ChipShape)
-                            .clickable { PartyState.send(channel, reply, to) }
+                            .clickable(enabled = enabled) { field = TextFieldValue(reply, TextRange(reply.length)) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
@@ -84,8 +87,8 @@ fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: M
         }
         Row(verticalAlignment = Alignment.Bottom) {
             BasicTextField(
-                value = text,
-                onValueChange = { text = it },
+                value = field,
+                onValueChange = { field = it },
                 enabled = enabled,
                 maxLines = 5,
                 textStyle = TextStyle(color = AppColors.text, fontSize = 15.sp, lineHeight = 21.sp, fontFamily = Jakarta),
@@ -118,7 +121,7 @@ fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: M
                     .background(if (canSend) AppColors.accent else AppColors.line)
                     .clickable(enabled = canSend) {
                         PartyState.send(channel, message, to)
-                        text = ""
+                        field = TextFieldValue()
                     },
             ) {
                 Icon(

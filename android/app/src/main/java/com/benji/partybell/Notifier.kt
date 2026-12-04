@@ -268,7 +268,7 @@ class Notifier(private val context: Context, private val settings: AppSettings) 
             .setSmallIcon(R.drawable.ic_bell)
             .setContentTitle(title)
             .setContentText(text)
-            .setContentIntent(openApp())
+            .setContentIntent(openApp(ChatChannel.PARTY))
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
         if (item.kind == EventKind.Full) {
