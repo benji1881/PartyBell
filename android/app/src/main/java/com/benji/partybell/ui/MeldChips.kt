@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,8 @@ private const val FILL = 0.3f
 private val TagCorner = 8.dp
 private val TagShape = RoundedCornerShape(TagCorner)
 private val MateriaIcon = 26.dp
+private val TileIcon = 34.dp
+private val TileShape = RoundedCornerShape(12.dp)
 private val StatShort = mapOf(
     "Critical Hit" to "Crit", "Direct Hit Rate" to "DH", "Determination" to "Det", "Skill Speed" to "SkS",
     "Spell Speed" to "SpS", "Tenacity" to "Ten", "Piety" to "Pie",
@@ -96,16 +99,32 @@ private fun Modifier.dashed(color: Color) = drawBehind {
 }
 
 @Composable
-internal fun StillToMeld(set: BisSet, modifier: Modifier = Modifier) {
+internal fun StillToMeld(set: BisSet, modifier: Modifier = Modifier, tiles: Boolean = false) {
     val meld = set.toMeld()
     val unmeld = set.toUnmeld()
     if (meld.isEmpty() && unmeld.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (tiles) 8.dp else 6.dp), modifier = modifier) {
         CardTitle(if (meld.isEmpty()) "Still to meld" else "Still to meld · ${meld.sumOf { it.count }}")
-        meld.forEach { MeldRow(it) }
+        meld.forEach { if (tiles) MeldTile(it, Modifier.weight(1f)) else MeldRow(it) }
         if (unmeld.isNotEmpty()) {
             Text("Unmeld · " + unmeld.joinToString(", ") { "${short(it.meld)} ×${it.count}" }, color = AppColors.muted, fontSize = 12.sp)
         }
+    }
+}
+
+@Composable
+private fun MeldTile(count: MeldCount, modifier: Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().background(AppColors.background, TileShape).padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        ItemIcon(count.meld.icon, count.meld.name, TileIcon)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(count.meld.name, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(short(count.meld), color = AppColors.muted, fontSize = 12.sp, maxLines = 1)
+        }
+        Text("×${count.count}", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
     }
 }
 

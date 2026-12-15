@@ -70,7 +70,7 @@ internal fun SetCard(set: BisSet, modifier: Modifier) {
                 }
             }
         }
-        StillToMeld(set)
+        StillToMeld(set, Modifier.weight(1f), tiles = true)
     }
 }
 
