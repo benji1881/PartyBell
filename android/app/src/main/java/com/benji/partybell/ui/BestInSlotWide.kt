@@ -75,7 +75,7 @@ internal fun SetCard(set: BisSet, modifier: Modifier) {
 }
 
 @Composable
-internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onLink: () -> Unit) {
+internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onLink: () -> Unit, columns: Int = 1) {
     val set = bis.set
     Card(modifier) {
         if (set == null) {
@@ -90,7 +90,7 @@ internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onL
             return@Card
         }
         UpgradesHeader(set, character)
-        UpgradeRows(set, character)
+        UpgradeRows(set, character, columns)
         Spacer(Modifier.weight(1f))
         Divider()
         LinkRow(set, bis.site, onLink)

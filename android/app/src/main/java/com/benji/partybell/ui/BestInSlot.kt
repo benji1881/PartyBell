@@ -165,12 +165,12 @@ internal fun UpgradesHeader(set: BisSet, character: Profile?) {
 }
 
 @Composable
-internal fun UpgradeRows(set: BisSet, character: Profile?) {
+internal fun UpgradeRows(set: BisSet, character: Profile?, columns: Int = 1) {
     val get = set.upgrades()
     val fix = set.slots.filter { it.done && it.changes().isNotEmpty() }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (get.isNotEmpty()) CardTitle("Pieces to get · ${get.size}")
-        get.forEach { slot ->
+        Grid(get, columns) { slot ->
             val gain = set.gain(character, slot)
             UpgradeRow(slot, "${slotLabel(slot)} · ${slot.level - gain} → ${slot.level}") {
                 if (slot.gain > 0) {
@@ -182,7 +182,17 @@ internal fun UpgradeRows(set: BisSet, character: Profile?) {
             }
         }
         if (fix.isNotEmpty()) CardTitle("Melds to fix · ${fix.size}", Modifier.padding(top = 8.dp))
-        fix.forEach { UpgradeRow(it, slotLabel(it)) { if (it.gain > 0) Gain(percent(it.gain)) } }
+        Grid(fix, columns) { UpgradeRow(it, slotLabel(it)) { if (it.gain > 0) Gain(percent(it.gain)) } }
+    }
+}
+
+@Composable
+private fun Grid(slots: List<BisSlot>, columns: Int, row: @Composable (BisSlot) -> Unit) {
+    slots.chunked(columns).forEach { line ->
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            line.forEach { Box(Modifier.weight(1f)) { row(it) } }
+            repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+        }
     }
 }
 

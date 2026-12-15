@@ -111,28 +111,34 @@ private fun ThreeColumns(character: Profile?, bis: Bis, picked: List<Long>, ring
     }
 }
 
-// Two columns that each keep their natural height: gear and belongings on the left, the character and best in slot on the right.
+// Two columns that end level: gear and belongings on the left, the character and best in slot on the right, with upgrades across both below.
 @Composable
 private fun TwoColumns(character: Profile?, bis: Bis, picked: List<Long>, ring: Dp, modifier: Modifier, onSlot: (Int) -> Unit, onPick: () -> Unit, onBis: () -> Unit, onLink: () -> Unit) {
     val set = bis.set
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-            GearList("Weapons", Weapons, character, bis, onSlot)
-            GearList("Armour", Armour, character, bis, onSlot)
-            GearList("Accessories", Accessories, character, bis, onSlot)
-            LocationCard(character)
-            CurrencyCard(character, picked, Modifier, onPick)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-            Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
-            Card { GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null }) }
-            Repairs(character)
-            if (set != null) {
-                StatsCard(set)
-                SetCard(set, Modifier)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                GearList("Weapons", Weapons, character, bis, onSlot)
+                GearList("Armour", Armour, character, bis, onSlot)
+                GearList("Accessories", Accessories, character, bis, onSlot)
+                LocationCard(character)
+                CurrencyCard(character, picked, Modifier.weight(1f), onPick, fill = true)
             }
-            UpgradesCard(bis, character, Modifier, onLink)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
+                Card(if (set == null) Modifier.weight(1f) else Modifier) {
+                    Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
+                        GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null })
+                    }
+                }
+                Repairs(character)
+                if (set != null) {
+                    StatsCard(set)
+                    SetCard(set, Modifier.weight(1f))
+                }
+            }
         }
+        UpgradesCard(bis, character, Modifier, onLink, columns = 2)
     }
 }
 
