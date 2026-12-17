@@ -1,0 +1,52 @@
+package com.benji.partybell
+
+import java.util.Base64
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ProtocolTest {
+    private fun base64(size: Int) = Base64.getEncoder().encodeToString(ByteArray(size))
+
+    @Test
+    fun partyIsRead() {
+        val text = """{"type":"party","capacity":8,"members":[{"name":"A B","world":"Odin","job":"WAR","role":1,"level":100,"leader":true}]}"""
+        val party = (Protocol.parse(text) as PartyUpdate).party
+
+        assertEquals(8, party.capacity)
+        assertEquals(Member("A B", "Odin", "WAR", 1, 100, leader = true, group = 0), party.members.single())
+    }
+
+    @Test
+    fun unknownOrBrokenMessagesAreIgnored() {
+        listOf("", "not json", "[]", "{}", """{"type":"something new"}""").forEach { assertNull(it, Protocol.parse(it)) }
+    }
+
+    @Test
+    fun challengeNeedsAFullNonce() {
+        assertNotNull(Protocol.challenge("""{"v":9,"nonce":"${base64(Crypto.NONCE_SIZE)}","ephemeral":""}"""))
+        assertNull(Protocol.challenge("""{"v":9,"nonce":"${base64(4)}"}"""))
+        assertNull(Protocol.challenge("""{"v":9,"nonce":"not base64!"}"""))
+        assertNull(Protocol.challenge("""{"v":9}"""))
+    }
+
+    @Test
+    fun savedTellsComeBackUnchanged() {
+        val tell = ChatItem("A B", "WAR", 1, "hi \"there\"", ChatChannel.TELL, self = false, time = 12, peer = "A B@Odin")
+        val saved = SavedTells(listOf(tell), mapOf("tell:A B@Odin" to 12L))
+
+        assertEquals(saved, Protocol.savedTells(Protocol.savedTells(saved)))
+        assertNull(Protocol.savedTells("not json"))
+    }
+
+    @Test
+    fun tellCarriesItsRecipient() {
+        val say = JSONObject(Protocol.say(3, ChatChannel.TELL, "hi", "A B@Odin"))
+
+        assertEquals("say", say.getString("type"))
+        assertEquals(3L, say.getLong("id"))
+        assertEquals("A B@Odin", say.getString("to"))
+    }
+}

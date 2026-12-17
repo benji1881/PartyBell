@@ -40,8 +40,7 @@ object Installer {
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val body = response.body
-                val committed = response.use { it.isSuccessful && body != null && commit(app, body) }
+                val committed = response.use { it.isSuccessful && commit(app, it.body) }
                 if (!committed) stateFlow.value = InstallState.FAILED
             }
         })

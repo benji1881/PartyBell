@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,7 @@ fun PartyStrip(party: Party, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = inParty) { open = !open }
+                .clickable(enabled = inParty, role = Role.Button, onClickLabel = if (open) "Hide members" else "Show members") { open = !open }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             if (inParty) {

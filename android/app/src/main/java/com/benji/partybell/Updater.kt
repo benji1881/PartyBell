@@ -11,6 +11,7 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -54,13 +55,18 @@ object Updater {
             }
 
             override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    if (it.isSuccessful) {
-                        checkedAt = now
-                        found(app, JSONObject(it.body?.string().orEmpty()))
+                try {
+                    response.use {
+                        if (it.isSuccessful) {
+                            found(app, JSONObject(it.body.string()))
+                            checkedAt = now
+                        }
                     }
+                } catch (_: IOException) {
+                } catch (_: JSONException) {
+                } finally {
+                    checking = false
                 }
-                checking = false
             }
         })
     }
@@ -92,7 +98,7 @@ object Updater {
         }
     }
 
-    private fun newer(latest: String, current: String): Boolean {
+    internal fun newer(latest: String, current: String): Boolean {
         val a = latest.split('.').map { it.toIntOrNull() ?: 0 }
         val b = current.split('.').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(a.size, b.size)) {

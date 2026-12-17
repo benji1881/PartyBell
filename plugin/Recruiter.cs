@@ -79,11 +79,11 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
                 return;
             case Stage.Post:
                 var button = criteria == null ? null : criteria->RecruitMembersButton;
-                if (button != null && button->IsEnabled && Addons.Click(&criteria->AtkUnitBase, button))
+                if (button != null && button->IsEnabled && Addons.Prompt(readyCheck: false) == null && Addons.Click(&criteria->AtkUnitBase, button))
                     stage = Stage.Confirm;
                 return;
             case Stage.Confirm:
-                var confirm = Addons.Ready(Addons.YesNo);
+                var confirm = Addons.Prompt(readyCheck: false);
                 if (confirm != null)
                     confirm->FireCallbackInt(Yes);
                 // Only a listing of our own proves it was posted; the window closes before the server answers.

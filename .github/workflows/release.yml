@@ -12,7 +12,13 @@ permissions:
 concurrency: release
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
   release:
+    needs: test
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -31,8 +37,6 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-        with:
-          gradle-version: 8.14.3
 
       - name: Version
         run: |
@@ -57,7 +61,7 @@ jobs:
         run: |
           export PARTYBELL_KEYSTORE="$RUNNER_TEMP/partybell.keystore"
           echo "$KEYSTORE_BASE64" | base64 -d > "$PARTYBELL_KEYSTORE"
-          PARTYBELL_VERSION="$VERSION" PARTYBELL_VERSION_CODE="$VERSION_CODE" gradle -p android assembleRelease --no-daemon
+          PARTYBELL_VERSION="$VERSION" PARTYBELL_VERSION_CODE="$VERSION_CODE" android/gradlew -p android assembleRelease --no-daemon
           cp android/app/build/outputs/apk/release/app-release.apk "PartyBell-$VERSION.apk"
 
       - name: Repo

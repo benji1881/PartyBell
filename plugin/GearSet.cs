@@ -20,6 +20,7 @@ internal sealed record BisChoice(string Name, string Link, double Gcd, IReadOnly
 // Picks the site a saved best in slot link belongs to: a bare id is Etro, a full link is xivgear.
 internal static class GearSets
 {
+    private const int MaxSize = 16 * 1024 * 1024;
     private static readonly HttpClient Http = CreateClient();
 
     public static string? Key(string link) => Etro.Id(link) ?? XivGear.Key(link);
@@ -36,7 +37,7 @@ internal static class GearSets
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = MaxSize };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("PartyBell");
         return client;
     }

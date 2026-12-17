@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -24,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,7 +150,7 @@ private fun LinkBanner(modifier: Modifier = Modifier) {
             .clip(shape)
             .background(if (failed) AppColors.card else AppColors.yellow.copy(alpha = 0.2f))
             .border(1.dp, if (failed) AppColors.line else Color.Transparent, shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = if (failed) 0.dp else 8.dp),
     ) {
         Icon(Icons.Filled.Warning, contentDescription = null, tint = AppColors.muted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
@@ -163,9 +167,10 @@ private fun LinkBanner(modifier: Modifier = Modifier) {
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(50))
                     .background(AppColors.accent)
-                    .clickable { PartyService.nudge(context) }
+                    .clickable(role = Role.Button) { PartyService.nudge(context) }
                     .padding(horizontal = 12.dp, vertical = 5.dp),
             )
         }
@@ -241,7 +246,8 @@ private fun Tabs(selected: String, onSelect: (String) -> Unit, unread: (String) 
             .fillMaxWidth()
             .background(AppColors.card, RoundedCornerShape(50))
             .border(1.dp, AppColors.line, RoundedCornerShape(50))
-            .padding(4.dp),
+            .padding(4.dp)
+            .selectableGroup(),
     ) {
         listOf(ChatChannel.PARTY to "Party", ChatChannel.ALLIANCE to "Alliance").forEach { (channel, label) ->
             val active = channel == selected
@@ -253,7 +259,7 @@ private fun Tabs(selected: String, onSelect: (String) -> Unit, unread: (String) 
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
                     .background(if (active) AppColors.accent else Color.Transparent)
-                    .clickable { onSelect(channel) }
+                    .selectable(selected = active, role = Role.Tab) { onSelect(channel) }
                     .padding(vertical = 8.dp),
             ) {
                 Text(

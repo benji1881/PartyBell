@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -100,28 +103,30 @@ internal fun FilterSheet(
     ) {
         Column(Modifier.padding(start = SheetPadding, end = SheetPadding, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Filters", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f))
+                Text("Filters", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f).semantics { heading() })
                 Text(
                     "Clear all",
                     color = AppColors.accent,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onClear)
+                        .clickable(role = Role.Button, onClick = onClear)
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }
             SheetLabel("Category")
             CategoryRow(category, onCategory)
-            if (category == FinderCategory.HIGH_END) TierRow(tiers, onTiers)
+            if (category == FinderCategory.HIGH_END) TierRow(tiers, onTiers, Modifier.padding(top = 8.dp))
             SheetLabel("Goal")
             Row(
                 Modifier
                     .fillMaxWidth()
                     .background(AppColors.card, RoundedCornerShape(50))
                     .border(1.dp, AppColors.line, RoundedCornerShape(50))
-                    .padding(3.dp),
+                    .padding(3.dp)
+                    .selectableGroup(),
             ) {
                 Goal.entries.forEach {
                     val picked = it == goal
@@ -136,7 +141,7 @@ internal fun FilterSheet(
                             .weight(1f)
                             .clip(RoundedCornerShape(50))
                             .background(if (picked) AppColors.accent else Color.Transparent)
-                            .clickable { onGoal(it) }
+                            .selectable(selected = picked, role = Role.RadioButton) { onGoal(it) }
                             .padding(vertical = 7.dp),
                     )
                 }
@@ -177,7 +182,7 @@ private fun CategoryRow(category: Int, onCategory: (Int) -> Unit) {
 
 // Any mix of tiers can be shown, but not none.
 @Composable
-internal fun TierRow(tiers: Set<String>, onTiers: (Set<String>) -> Unit, modifier: Modifier = Modifier.padding(top = 8.dp)) {
+internal fun TierRow(tiers: Set<String>, onTiers: (Set<String>) -> Unit, modifier: Modifier = Modifier) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
         Tier.entries.forEach {
             val picked = it.key in tiers
@@ -193,7 +198,6 @@ private fun Modifier.bleed(horizontal: Dp) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.offset(horizontal = extra))
     layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
 }
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,7 +217,7 @@ internal fun SubSheet(title: String, onDismiss: () -> Unit, content: @Composable
 @Composable
 internal fun SheetHeader(title: String, onDismiss: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
-        Text(title, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f))
+        Text(title, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f).semantics { heading() })
         Text(
             "Done",
             color = AppColors.accent,
@@ -258,7 +262,7 @@ private fun JobPick(job: Job, picked: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(shape)
             .border(2.dp, if (picked) AppColors.accent else Color.Transparent, shape)
-            .selectable(selected = picked, onClick = onClick)
+            .toggleable(value = picked, role = Role.Checkbox) { onClick() }
             .padding(4.dp),
     ) {
         JobTile(job.name, job.role, job.name, PICK_SIZE, Modifier.alpha(if (picked) 1f else PICK_DIM))
@@ -273,10 +277,10 @@ private fun WordsSheet(words: List<String>, onWords: (List<String>) -> Unit, onD
 }
 
 @Composable
-internal fun WordsEditor(words: List<String>, onWords: (List<String>) -> Unit, field: Modifier = Modifier) {
+internal fun WordsEditor(words: List<String>, onWords: (List<String>) -> Unit, modifier: Modifier = Modifier) {
     var draft by rememberSaveable { mutableStateOf("") }
     if (words.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             words.forEach { word -> Removable(word) { onWords(words - word) } }
         }
         Spacer(Modifier.height(12.dp))
@@ -285,7 +289,7 @@ internal fun WordsEditor(words: List<String>, onWords: (List<String>) -> Unit, f
         value = draft,
         placeholder = "Add a word or phrase",
         onChange = { draft = it },
-        modifier = field.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         onDone = {
             val word = draft.trim()
             if (word.isNotEmpty() && words.none { it.equals(word, ignoreCase = true) }) onWords(words + word)
@@ -301,7 +305,9 @@ internal fun SheetLabel(text: String) {
         color = AppColors.muted,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+        modifier = Modifier
+            .padding(top = 16.dp, bottom = 8.dp)
+            .semantics { heading() },
     )
 }
 
@@ -328,9 +334,10 @@ internal fun Removable(label: String, onRemove: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
             .background(AppColors.accent.copy(alpha = 0.14f))
-            .clickable(onClick = onRemove)
+            .clickable(role = Role.Button, onClick = onRemove)
             .padding(start = 12.dp, end = 9.dp, top = 7.dp, bottom = 7.dp),
     ) {
         Text(label, color = AppColors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

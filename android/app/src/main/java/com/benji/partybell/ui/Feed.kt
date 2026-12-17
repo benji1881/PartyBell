@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -43,6 +42,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -65,6 +65,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -328,7 +329,7 @@ private fun GroupPill(items: List<PartyEventItem>) {
                 .clip(shape)
                 .background(AppColors.card)
                 .border(1.dp, AppColors.line, shape)
-                .clickable { open = !open }
+                .clickable(role = Role.Button) { open = !open }
                 .padding(start = 2.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Overlap)) {
@@ -433,7 +434,7 @@ private fun Theirs(item: ChatItem, line: BubbleLine, showName: Boolean, tell: Me
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)
         ) {
             if (line.first && showName) {
-                Text(item.name, color = roleColor(item.role), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(item.name, color = roleColor(item.role).asText(), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(1.dp))
             }
             Body(item.text, item.listing, item.link, AppColors.text, AppColors.accent) {
@@ -502,7 +503,7 @@ private fun Mine(
                 textAlign = TextAlign.End,
                 modifier = Modifier
                     .padding(top = 3.dp, end = 4.dp)
-                    .then(if (onRetry != null) Modifier.clickable(onClick = onRetry) else Modifier),
+                    .then(if (onRetry != null) Modifier.clickable(role = Role.Button, onClick = onRetry) else Modifier),
             )
         }
     }
@@ -514,28 +515,15 @@ private fun JumpButton(count: Int, onClick: () -> Unit) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .size(40.dp)
                 .background(AppColors.card, CircleShape)
                 .border(1.dp, AppColors.line, CircleShape)
-                .clickable(onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick),
         ) {
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Jump to latest", tint = AppColors.text)
         }
-        if (count > 0) {
-            Text(
-                if (count > 99) "99+" else count.toString(),
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 6.dp, y = (-6).dp)
-                    .background(AppColors.accent, RoundedCornerShape(50))
-                    .widthIn(min = 18.dp)
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
-                textAlign = TextAlign.Center,
-            )
-        }
+        if (count > 0) Badge(count, Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 2.dp))
     }
 }
 
@@ -561,7 +549,7 @@ private fun ListingCard(link: String, color: Color, tint: Color, onClick: () -> 
             .clip(shape)
             .background(color.copy(alpha = 0.08f))
             .border(1.dp, color.copy(alpha = 0.18f), shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
     ) {
         Icon(Icons.Filled.Search, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))

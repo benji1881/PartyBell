@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,7 +101,7 @@ object JobIcons {
     private fun masks(icons: JSONObject, size: Int): Map<String, ImageBitmap> = icons.keys().asSequence().mapNotNull { key ->
         val alpha = Base64.getDecoder().decode(icons.getString(key))
         if (size <= 0 || alpha.size != size * size) return@mapNotNull null
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8)
+        val bitmap = createBitmap(size, size, Bitmap.Config.ALPHA_8)
         if (bitmap.rowBytes != size) return@mapNotNull null
         bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(alpha))
         key to bitmap.asImageBitmap()

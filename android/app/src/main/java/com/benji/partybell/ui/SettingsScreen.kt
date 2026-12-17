@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,8 +26,8 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,8 +65,8 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
     var enabled by remember { mutableStateOf(settings.enabled) }
     var scanError by remember { mutableStateOf<String?>(null) }
     var batteryFree by remember { mutableStateOf(true) }
-    val update by Updater.update.collectAsState()
-    val install by Installer.state.collectAsState()
+    val update by Updater.update.collectAsStateWithLifecycle()
+    val install by Installer.state.collectAsStateWithLifecycle()
     val status by PartyState.status.collectAsStateWithLifecycle()
     var showLicences by remember { mutableStateOf(false) }
 
@@ -113,18 +116,24 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
                 "PC",
                 listOf(
                     { row ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = row.fillMaxWidth().padding(horizontal = RowPadding, vertical = 10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = row
+                                .fillMaxWidth()
+                                .toggleable(value = enabled, role = Role.Switch) {
+                                    enabled = it
+                                    settings.enabled = it
+                                    if (it) PartyService.start(context) else PartyService.stop(context)
+                                }
+                                .padding(horizontal = RowPadding, vertical = 10.dp),
+                        ) {
                             Dot(statusColor(status))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(status.label, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Text("${settings.hosts.joinToString(", ")} · port ${settings.port}", color = AppColors.muted, fontSize = 13.sp)
                             }
-                            AppSwitch(checked = enabled, onCheckedChange = {
-                                enabled = it
-                                settings.enabled = it
-                                if (it) PartyService.start(context) else PartyService.stop(context)
-                            })
+                            AppSwitch(checked = enabled, onCheckedChange = null)
                         }
                     },
                     { row -> NavRow("Pair a new PC", "", row, RowPadding, onClick = scan) },
@@ -175,7 +184,8 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
                 color = AppColors.accent,
                 fontSize = 12.sp,
                 modifier = Modifier
-                    .clickable { showLicences = true }
+                    .minimumInteractiveComponentSize()
+                    .clickable(role = Role.Button) { showLicences = true }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }
@@ -194,7 +204,7 @@ private fun BatteryWarning(onClick: () -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .background(AppColors.yellow.copy(alpha = 0.12f))
             .border(1.dp, AppColors.yellow.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(16.dp),
     ) {
         Icon(Icons.Filled.Warning, contentDescription = null, tint = AppColors.yellow, modifier = Modifier.size(22.dp))
@@ -210,12 +220,19 @@ private fun BatteryWarning(onClick: () -> Unit) {
 @Composable
 private fun NotifyRow(settings: AppSettings, kind: NotifyKind, modifier: Modifier) {
     var on by remember { mutableStateOf(settings.notifies(kind)) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 2.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch) {
+                on = it
+                settings.setNotifies(kind, it)
+            }
+            .heightIn(min = 52.dp)
+            .padding(horizontal = RowPadding),
+    ) {
         Text(kind.label, color = AppColors.text, modifier = Modifier.weight(1f))
-        AppSwitch(checked = on, onCheckedChange = {
-            on = it
-            settings.setNotifies(kind, it)
-        })
+        AppSwitch(checked = on, onCheckedChange = null)
     }
 }
 

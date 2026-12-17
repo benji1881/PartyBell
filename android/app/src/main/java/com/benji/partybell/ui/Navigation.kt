@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -114,7 +115,7 @@ internal fun NavRail(selected: Tab, onSelect: (Tab) -> Unit) {
 @Composable
 private fun TabIcon(tab: Tab, active: Boolean, count: Int, modifier: Modifier = Modifier) {
     Box(contentAlignment = Alignment.Center, modifier = modifier) {
-        BadgedBox(badge = { if (count > 0) Badge(count) }) {
+        BadgedBox(badge = { if (count > 0) Badge(count, Modifier.offset(y = 4.dp)) }) {
             Icon(tab.icon, contentDescription = null, tint = if (active) AppColors.accent else AppColors.muted, modifier = Modifier.size(24.dp))
         }
     }

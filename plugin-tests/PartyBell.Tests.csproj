@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PartyBell</RootNamespace>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\plugin\Member.cs" />
+    <Compile Include="..\plugin\Network.cs" />
+    <Compile Include="..\plugin\PairedPhone.cs" />
+    <Compile Include="..\plugin\PairingLink.cs" />
+    <Compile Include="..\plugin\PartyEvent.cs" />
+    <Compile Include="..\plugin\PartySnapshot.cs" />
+    <Compile Include="..\plugin\PartyTracker.cs" />
+    <Compile Include="..\plugin\Sealer.cs" />
+    <Compile Include="..\plugin\SecretStore.cs" />
+    <Compile Include="..\plugin\SecureChannel.cs" />
+    <Compile Include="..\plugin\WebSocketUpgrade.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+</Project>

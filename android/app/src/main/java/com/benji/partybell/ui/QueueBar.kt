@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -103,7 +104,7 @@ private fun QueueCard(status: QueueStatus, modifier: Modifier) {
             .background(AppColors.card)
             .background(Brush.verticalGradient(listOf(if (ready) tone.copy(alpha = TINT_ALPHA) else Color.Transparent, Color.Transparent)))
             .border(1.dp, if (ready) tone else AppColors.line, BarShape)
-            .clickable(enabled = !ready, onClickLabel = if (open) "Hide details" else "Show details") { expanded = !expanded }
+            .clickable(enabled = !ready, role = Role.Button, onClickLabel = if (open) "Hide details" else "Show details") { expanded = !expanded }
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -233,7 +234,7 @@ private fun ActionButton(label: String, background: Color, color: Color, modifie
             .clip(CircleShape)
             .background(background)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 9.dp),
+            .heightIn(min = 48.dp),
     ) {
         Text(label, color = color, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
     }
@@ -270,6 +271,7 @@ private fun PulseDot(color: Color) {
     Box(Modifier.size(6.dp).graphicsLayer { this.alpha = alpha }.background(color, CircleShape))
 }
 
+@Composable
 private fun pills(status: QueueStatus, elapsed: Long): List<Pill> {
     if (status.state.popped) return listOfNotNull(Pill("Waited", clock(elapsed)), Pill("Avg", waitText(status.wait)).takeIf { status.wait > 0 })
     val position = when {
@@ -278,7 +280,7 @@ private fun pills(status: QueueStatus, elapsed: Long): List<Pill> {
         status.position == 0 -> Pill("In line", "…")
         else -> null
     }
-    val counts = status.counts.map { Pill(roleTitle(it.role), "${it.found}/${it.needed}", roleColor(it.role)) }
+    val counts = status.counts.map { Pill(roleTitle(it.role), "${it.found}/${it.needed}", roleColor(it.role)?.asText()) }
     return (listOfNotNull(position) + counts).take(MAX_PILLS)
 }
 

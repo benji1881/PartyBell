@@ -65,13 +65,13 @@ internal sealed unsafe class ListingWindow
         {
             var detail = Addons.Ready(Detail);
             var button = detail == null ? null : detail->GetComponentButtonById(JoinButton);
-            if (button == null || !button->IsEnabled)
+            if (button == null || !button->IsEnabled || Addons.Prompt(readyCheck: false) != null)
                 return;
             detail->FireCallbackInt(Yes);
             joinPressed = true;
             return;
         }
-        var confirm = Addons.Ready(Addons.YesNo);
+        var confirm = Addons.Prompt(readyCheck: false);
         if (confirm != null)
         {
             confirm->FireCallbackInt(Yes);

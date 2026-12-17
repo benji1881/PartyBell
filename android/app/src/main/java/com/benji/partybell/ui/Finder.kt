@@ -69,6 +69,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -91,9 +92,9 @@ private const val CLOCK_MS = 30_000L
 private const val LIFT = 1.03f
 private val SLOT_SIZE = 22.dp
 private val STRIPE = 4.dp
-private val PracticeColor = Color(0xFF5E9A4E)
-private val CompletionColor = Color(0xFF4E82C4)
-private val LootColor = Color(0xFFD9853B)
+private val PracticeColor = Color(0xFF4B7F3D)
+private val CompletionColor = Color(0xFF4375B5)
+private val LootColor = Color(0xFFAE6220)
 internal const val BEGINNERS = "Beginners welcome"
 private const val HIGHLIGHT_ALPHA = 0.4f
 internal const val SHOWN_JOBS = 3
@@ -210,8 +211,9 @@ fun FinderScreen(settings: AppSettings, onSettings: () -> Unit, onTell: (String)
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
-                        .clickable(onClick = clear)
+                        .clickable(role = Role.Button, onClick = clear)
                         .padding(horizontal = 6.dp, vertical = 7.dp),
                 )
             }
@@ -234,7 +236,7 @@ fun FinderScreen(settings: AppSettings, onSettings: () -> Unit, onTell: (String)
                     item(span = StaggeredGridItemSpan.FullLine) { CreateListingCard { creating = true } }
                 }
                 if (shown.isEmpty()) {
-                    item(span = StaggeredGridItemSpan.FullLine) { Empty(emptyText(status, finding, loaded, listings.list.isEmpty())) }
+                    item(span = StaggeredGridItemSpan.FullLine) { Empty(emptyText(status, finding, loaded, listings.list.isEmpty()), Modifier.padding(top = 64.dp)) }
                 }
                 items(shown, key = { it.id }) { listing ->
                     ListingCard(
@@ -283,12 +285,12 @@ private fun FilterButton(active: Int, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .height(44.dp)
+            .height(48.dp)
             .clip(shape)
             .background(if (on) AppColors.accent else AppColors.card)
             .border(1.dp, if (on) AppColors.accent else AppColors.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 15.dp),
     ) {
         Icon(Sliders, contentDescription = "Filters", tint = if (on) AppColors.onAccent else AppColors.text, modifier = Modifier.size(18.dp))
         if (on) {
@@ -333,7 +335,7 @@ internal fun PillField(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .height(44.dp)
+            .height(48.dp)
             .background(AppColors.card, shape)
             .border(1.dp, AppColors.line, shape)
             .padding(horizontal = 14.dp),
@@ -370,7 +372,7 @@ internal fun Chip(label: String, active: Boolean, modifier: Modifier = Modifier,
             .clip(shape)
             .background(if (active) AppColors.accent else AppColors.card)
             .border(1.dp, if (active) AppColors.accent else AppColors.line, shape)
-            .selectable(selected = active, onClick = onClick)
+            .selectable(selected = active, role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, end = if (trailing != null) 8.dp else 12.dp, top = 7.dp, bottom = 7.dp),
     ) {
         Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -500,7 +502,7 @@ private fun ListingCard(listing: Listing, seconds: Int, matcher: WordMatcher, on
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = !listing.own, onClick = onTell)
+                            .clickable(enabled = !listing.own, role = Role.Button, onClickLabel = "Send tell", onClick = onTell)
                             .padding(vertical = 2.dp),
                     )
                 }
@@ -563,14 +565,14 @@ private fun objective(listing: Listing): Color? = when {
     else -> null
 }
 
-private class TagInfo(val label: String, val color: Color? = null, val icon: ImageBitmap? = null)
+private class TagInfo(val label: String, val color: Color? = null, val onColor: Color = Color.White, val icon: ImageBitmap? = null)
 
 @Composable
 private fun tags(listing: Listing): List<TagInfo> {
     val sprout by JobIcons.sprout.collectAsStateWithLifecycle()
     return listOfNotNull(
-        TagInfo("Blocked", AppColors.red).takeIf { listing.blocked },
-        TagInfo("Fits your job", AppColors.accent).takeIf { listing.fits && !listing.own },
+        TagInfo("Blocked", AppColors.red, AppColors.onAccent).takeIf { listing.blocked },
+        TagInfo("Fits your job", AppColors.accent, AppColors.onAccent).takeIf { listing.fits && !listing.own },
         TagInfo("Practice", PracticeColor).takeIf { listing.practice },
         TagInfo("Duty completion", CompletionColor).takeIf { listing.completion },
         TagInfo("Loot", LootColor).takeIf { listing.loot },
@@ -592,6 +594,6 @@ private fun Tag(tag: TagInfo) {
             Image(tag.icon, contentDescription = null, modifier = Modifier.size(13.dp))
             Spacer(Modifier.width(3.dp))
         }
-        Text(tag.label, color = if (tag.color != null) Color.White else AppColors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(tag.label, color = if (tag.color != null) tag.onColor else AppColors.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }

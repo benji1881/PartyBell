@@ -16,6 +16,7 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan KeepAliveTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan GoodbyeTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan AcceptRetry = TimeSpan.FromMilliseconds(100);
     private static readonly string Version = typeof(PhoneServer).Assembly.GetName().Version?.ToString(3) ?? "";
 
     private readonly SemaphoreSlim handshakes = new(MaxHandshakes);
@@ -89,6 +90,12 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
             try
             {
                 tcp = await server.AcceptTcpClientAsync(token);
+            }
+            catch (SocketException e) when (!token.IsCancellationRequested)
+            {
+                Services.Log.Debug($"Phone connection failed: {e.Message}");
+                await Task.Delay(AcceptRetry, CancellationToken.None);
+                continue;
             }
             catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException)
             {

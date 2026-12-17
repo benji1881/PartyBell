@@ -9,13 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -36,9 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,7 +108,8 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             .fillMaxWidth()
             .background(AppColors.card, shape)
             .border(1.dp, AppColors.line, shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 48.dp)
+            .padding(start = 14.dp),
     ) {
         Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
@@ -128,15 +128,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             },
         )
         if (query.isNotEmpty()) {
-            Icon(
-                Icons.Filled.Clear,
-                contentDescription = "Clear",
-                tint = AppColors.muted,
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .clickable { onChange("") },
-            )
+            CircleButton(Icons.Filled.Clear, "Clear", { onChange("") })
         }
     }
 }
@@ -148,8 +140,9 @@ private fun FriendRow(friend: Friend, modifier: Modifier, onMessage: (Friend) ->
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = friend.online) { onMessage(friend) }
-            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+            .clickable(enabled = friend.online, role = Role.Button, onClickLabel = "Message") { onMessage(friend) }
+            .heightIn(min = 56.dp)
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .alpha(if (friend.online) 1f else 0.55f),
     ) {
         JobTile(if (friend.online) friend.job else "", friend.role, friend.name, 40.dp)
@@ -164,15 +157,7 @@ private fun FriendRow(friend: Friend, modifier: Modifier, onMessage: (Friend) ->
         }
         if (friend.online) {
             Box {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { menu = true },
-                ) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = AppColors.muted, modifier = Modifier.size(20.dp))
-                }
+                CircleButton(Icons.Filled.MoreVert, "More", { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = AppColors.card) {
                     DropdownMenuItem(
                         text = { Text("Message", color = AppColors.text) },

@@ -1,6 +1,6 @@
 package com.benji.partybell
 
-import android.net.Uri
+import androidx.core.net.toUri
 import java.util.Base64
 
 class Pairing(val hosts: List<String>, val port: Int, val id: String, val key: String) {
@@ -8,7 +8,7 @@ class Pairing(val hosts: List<String>, val port: Int, val id: String, val key: S
         private const val SECRET_SIZE = 32
 
         fun parse(text: String): Pairing? {
-            val uri = Uri.parse(text)
+            val uri = text.toUri()
             if (uri.scheme != "partybell" || uri.host != "pair") return null
             val hosts = uri.getQueryParameter("hosts")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
             val port = uri.getQueryParameter("port")?.toIntOrNull()?.takeIf { it in 1..65535 }

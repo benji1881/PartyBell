@@ -137,7 +137,7 @@ private fun SlotFace(slot: RecruitSlot, modifier: Modifier) {
         }
         Text(
             slot.short,
-            color = if (slot == RecruitSlot.ANY) AppColors.muted else roleColor(slot.role),
+            color = if (slot == RecruitSlot.ANY) AppColors.muted else roleColor(slot.role).asText(),
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

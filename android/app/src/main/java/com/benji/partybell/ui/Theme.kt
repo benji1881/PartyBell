@@ -13,6 +13,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -39,10 +40,10 @@ private val Light = Palette(
     accent = Color(0xFF2F4C7A),
     onAccent = Color.White,
     text = Color(0xFF2B2F2A),
-    muted = Color(0xFF7A7F76),
+    muted = Color(0xFF686C65),
     line = Color(0xFFE4DFD3),
     yellow = Color(0xFFE8C468),
-    red = Color(0xFFD9776F),
+    red = Color(0xFFB24A42),
 )
 
 private val Dark = Palette(
@@ -64,6 +65,8 @@ val AppColors: Palette
     @ReadOnlyComposable
     get() = LocalPalette.current
 
+private const val TEXT_SHIFT = 0.3f
+
 val Cream = Color(0xFFF7F3EA)
 
 fun roleColor(role: Int): Color = when (role) {
@@ -75,6 +78,9 @@ fun roleColor(role: Int): Color = when (role) {
 
 fun roleColor(name: String): Color? = RoleOrder.firstOrNull { roleName(it) == name }?.let(::roleColor)
 
+@Composable
+@ReadOnlyComposable
+fun Color.asText(): Color = lerp(this, AppColors.text, TEXT_SHIFT)
 
 @OptIn(ExperimentalTextApi::class)
 private fun variable(resource: Int, weight: Int) =
@@ -116,6 +122,7 @@ fun PartyBellTheme(content: @Composable () -> Unit) {
         onSurface = palette.text,
         surfaceVariant = palette.line,
         onSurfaceVariant = palette.muted,
+        surfaceContainerHigh = palette.card,
         surfaceContainerHighest = palette.line,
         outline = palette.line,
         primaryContainer = palette.accent,

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -67,8 +69,7 @@ fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: M
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(bottom = 8.dp),
+                    .horizontalScroll(rememberScrollState()),
             ) {
                 quick.forEach { reply ->
                     Text(
@@ -76,10 +77,11 @@ fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: M
                         color = AppColors.text,
                         fontSize = 13.sp,
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(ChipShape)
                             .background(AppColors.card)
                             .border(1.dp, AppColors.line, ChipShape)
-                            .clickable(enabled = enabled) { field = TextFieldValue(reply, TextRange(reply.length)) }
+                            .clickable(enabled = enabled, role = Role.Button) { field = TextFieldValue(reply, TextRange(reply.length)) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
@@ -98,7 +100,7 @@ fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: M
                     .weight(1f)
                     .background(AppColors.card, shape)
                     .border(1.dp, AppColors.line, shape)
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 decorationBox = { field ->
                     Box {
                         if (text.isEmpty()) {
@@ -116,10 +118,10 @@ fun Composer(placeholder: String, channel: String, enabled: Boolean, modifier: M
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(if (canSend) AppColors.accent else AppColors.line)
-                    .clickable(enabled = canSend) {
+                    .clickable(enabled = canSend, role = Role.Button) {
                         PartyState.send(channel, message, to)
                         field = TextFieldValue()
                     },

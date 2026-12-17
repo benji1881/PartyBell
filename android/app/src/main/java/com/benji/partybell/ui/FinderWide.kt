@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,7 +86,7 @@ internal fun WideFilters(
                 .horizontalScroll(scroll),
         ) {
             if (category == FinderCategory.HIGH_END) {
-                TierRow(tiers, onTiers, Modifier)
+                TierRow(tiers, onTiers)
                 Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(24.dp).background(AppColors.line))
             }
             GoalChip(goal, onGoal)
@@ -141,7 +143,7 @@ private fun UnderlineTab(label: String, active: Boolean, trailing: ImageVector? 
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .selectable(selected = active, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 10.dp)
             .drawBehind {
                 if (active) drawRect(accent, Offset(0f, size.height - Underline.toPx()), Size(size.width, Underline.toPx()))

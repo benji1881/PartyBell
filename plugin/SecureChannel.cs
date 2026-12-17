@@ -53,7 +53,7 @@ internal static class SecureChannel
     private static Session? Verify(Hello hello, byte[] serverNonce, ECDiffieHellman ephemeral, byte[] serverKey, IReadOnlyList<PairedPhone> phones)
     {
         var phone = phones.FirstOrDefault(p => p.Id == hello.Id);
-        if (phone == null || hello.Nonce.Length != NonceSize)
+        if (phone == null || hello.Nonce.Length != NonceSize || !Base64Url.IsValid(phone.Secret, out var size) || size != PairedPhone.SecretSize)
             return null;
 
         var secret = Base64Url.DecodeFromChars(phone.Secret);

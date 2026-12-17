@@ -1,4 +1,4 @@
-PartyBell includes QRCoder 1.8.1 (https://github.com/Shane32/QRCoder)
+PartyBell includes QRCoder 1.9.0 (https://github.com/Shane32/QRCoder)
 
 The MIT License (MIT)
 

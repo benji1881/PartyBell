@@ -4,18 +4,20 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import kotlinx.coroutines.flow.map
 
-private const val WIDE_DP = 600
+private val WideWidth = 600.dp
 
 data class Tabletop(val top: Int, val bottom: Int)
 
 @Composable
-fun isWide(): Boolean = LocalConfiguration.current.screenWidthDp >= WIDE_DP
+fun isWide(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WideWidth
 
 @Composable
 fun rememberTabletop(): Tabletop? {

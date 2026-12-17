@@ -1,7 +1,6 @@
 using System;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
-using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
@@ -9,7 +8,6 @@ namespace PartyBell;
 
 internal sealed unsafe class ReadyCheck : IDisposable
 {
-    private const int PromptSlots = 4;
     private static readonly TimeSpan MaxDuration = TimeSpan.FromSeconds(35);
     private static readonly TimeSpan StartDelay = TimeSpan.FromMilliseconds(500);
     private const int MinMembers = 2;
@@ -132,7 +130,7 @@ internal sealed unsafe class ReadyCheck : IDisposable
             return Reason.NoReadyCheck;
         if (OwnStatus() != ReadyCheckStatus.AwaitingResponse)
             return Reason.Answered;
-        var prompt = FindPrompt();
+        var prompt = Addons.Prompt(readyCheck: true);
         if (prompt == null)
             return Reason.NoPrompt;
 
@@ -161,20 +159,5 @@ internal sealed unsafe class ReadyCheck : IDisposable
                 return entry.Status;
         }
         return ReadyCheckStatus.Unknown;
-    }
-
-    private static AtkUnitBase* FindPrompt()
-    {
-        var agent = AgentModule.Instance()->GetAgentByInternalId(AgentId.ReadyCheck);
-        for (var i = 1; i <= PromptSlots; i++)
-        {
-            var addon = Services.GameGui.GetAddonByName<AtkUnitBase>(Addons.YesNo, i);
-            if (addon == null || !addon->IsVisible)
-                continue;
-            var id = addon->ParentId == 0 ? addon->Id : addon->ParentId;
-            if (RaptureAtkModule.Instance()->AddonCallbackMapping.TryGetValuePointer(id, out var entry) && entry->AgentInterface == agent)
-                return addon;
-        }
-        return null;
     }
 }

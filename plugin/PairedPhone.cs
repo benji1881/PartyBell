@@ -7,7 +7,7 @@ namespace PartyBell;
 
 public sealed class PairedPhone
 {
-    private const int SecretSize = 32;
+    public const int SecretSize = 32;
 
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
