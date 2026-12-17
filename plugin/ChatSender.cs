@@ -9,7 +9,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace PartyBell;
 
-internal sealed partial class ChatSender(Configuration config, PartyTracker tracker)
+internal sealed partial class ChatSender(Configuration config, PartyTracker tracker, GameErrors errors)
 {
     public const string Party = "party";
     public const string Alliance = "alliance";
@@ -25,16 +25,16 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
 
     public void Received(string from) => replyTo = from;
 
-    public async Task<(string? Reason, string Error)> Send(Say say)
+    public async Task<Outcome> Send(Say say)
     {
         var text = say.Text.Trim();
         var prefix = Prefix(say);
         if (Refusal(prefix, text) is { } refused)
-            return (refused, "");
+            return new Outcome(refused);
 
         var line = prefix + text;
         if (say.Channel != Tell)
-            return (await Services.Framework.RunOnFrameworkThread(() => Post(say.Channel, line)), "");
+            return await errors.Watch(() => Services.Framework.RunOnFrameworkThread(() => Post(say.Channel, line)));
 
         var delivery = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var reason = await Services.Framework.RunOnFrameworkThread(() =>
@@ -43,9 +43,9 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
             return Post(say.Channel, IsReply(say) ? ReplyPrefix + text : line);
         });
         if (reason == null && await Task.WhenAny(delivery.Task, Task.Delay(DeliveryTimeout)) == delivery.Task)
-            return delivery.Task.Result.Length == 0 ? (null, "") : (Reason.Game, delivery.Task.Result);
+            return delivery.Task.Result.Length == 0 ? new Outcome(null) : new Outcome(Reason.Game, delivery.Task.Result);
         await Services.Framework.RunOnFrameworkThread(() => undelivered.RemoveAll(t => t.Done == delivery));
-        return (reason ?? Reason.NotDelivered, "");
+        return new Outcome(reason ?? Reason.NotDelivered);
     }
 
     public void Delivered(string text) => Finish(undelivered.FindIndex(t => t.Text == text), "");

@@ -37,7 +37,7 @@ internal sealed unsafe class DutyQueue(Feed feed, Configuration config)
             feed.Broadcast(Messages.Dismiss(AlertKind.Queue));
     }
 
-    public Task<string?> Act(string action) => PhoneGate.Run(config.AllowPhoneDuty, () => Run(action));
+    public Task<string?> Act(string action) => PhoneGate.Run(config.AllowPhoneDuty, () => Run(action), () => Done(action));
 
     private static string? Run(string action)
     {
@@ -64,6 +64,15 @@ internal sealed unsafe class DutyQueue(Feed feed, Configuration config)
             _ => null,
         };
         return button != null && Addons.Click(&addon->AtkUnitBase, button) ? null : Reason.Failed;
+    }
+
+    private static bool Done(string action)
+    {
+        var finder = ContentsFinder.Instance();
+        if (finder == null)
+            return true;
+        var state = finder->QueueInfo.QueueState;
+        return action == DutyAction.Leave ? state == ContentsFinderQueueState.None : state != ContentsFinderQueueState.Ready;
     }
 
     public void Reset()

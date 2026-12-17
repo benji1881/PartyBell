@@ -7,17 +7,26 @@ import java.util.Base64
 
 sealed interface Incoming
 
+// The answer to a request from the phone: ok, or a reason code and the game's own error text if it gave one.
+sealed interface Reply : Incoming {
+    val ok: Boolean
+    val reason: String
+    val error: String
+
+    fun problem(describe: (String) -> String): String = error.ifEmpty { describe(reason) }
+}
+
 data class PartyUpdate(val party: Party) : Incoming
 
 data class History(val items: List<FeedItem>, val reset: Boolean, val all: Boolean) : Incoming
 
 data class Live(val item: FeedItem) : Incoming
 
-data class Said(val id: Long, val ok: Boolean, val reason: String, val error: String) : Incoming
+data class Said(val id: Long, override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
 data class IconsUpdate(val text: String) : Incoming
 
-data class Answered(val ready: Boolean, val ok: Boolean, val reason: String) : Incoming
+data class Answered(val ready: Boolean, override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
 data class Dismiss(val kind: String) : Incoming
 
@@ -25,17 +34,17 @@ data class FriendsUpdate(val friends: Friends) : Incoming
 
 data class CompanyUpdate(val member: Boolean) : Incoming
 
-data class Invited(val id: Long, val ok: Boolean, val reason: String) : Incoming
+data class Invited(val id: Long, override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
 data class ListingsUpdate(val listings: Listings) : Incoming
 
-data class Finding(val ok: Boolean, val reason: String) : Incoming
+data class Finding(override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
-data class Opened(val ok: Boolean, val reason: String) : Incoming
+data class Opened(override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
-data class Joining(val ok: Boolean, val reason: String) : Incoming
+data class Joining(override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
-data class Refreshing(val ok: Boolean, val reason: String) : Incoming
+data class Refreshing(override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
 data class PluginVersion(val version: String) : Incoming
 
@@ -45,15 +54,15 @@ data class CharacterUpdate(val profile: Profile?) : Incoming
 
 data class ItemIconsUpdate(val text: String) : Incoming
 
-data class DutyReply(val action: String, val ok: Boolean, val reason: String) : Incoming
+data class DutyReply(val action: String, override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
 data class RecruitUpdate(val state: RecruitState) : Incoming
 
-data class Recruiting(val ok: Boolean, val reason: String) : Incoming
+data class Recruiting(override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
 data class BisUpdate(val bis: Bis) : Incoming
 
-data class BisLinked(val ok: Boolean, val reason: String, val choices: List<BisChoice>) : Incoming
+data class BisLinked(override val ok: Boolean, override val reason: String, override val error: String, val choices: List<BisChoice>) : Reply
 
 data object Bye : Incoming
 
@@ -69,27 +78,27 @@ object Protocol {
         when (json.optString("type")) {
             "party" -> PartyUpdate(party(json))
             "history" -> History(objects(json, "items").mapNotNull(::item), json.optBoolean("reset"), json.optBoolean("all"))
-            "said" -> Said(json.optLong("id"), json.optBoolean("ok"), json.optString("reason"), GameText.clean(json.optString("error")))
+            "said" -> Said(json.optLong("id"), json.optBoolean("ok"), json.optString("reason"), error(json))
             "icons" -> IconsUpdate(text)
-            "answered" -> Answered(json.optBoolean("ready"), json.optBoolean("ok"), json.optString("reason"))
+            "answered" -> Answered(json.optBoolean("ready"), json.optBoolean("ok"), json.optString("reason"), error(json))
             "dismiss" -> Dismiss(json.optString("kind"))
             "friends" -> FriendsUpdate(friends(json))
             "company" -> CompanyUpdate(json.optBoolean("member"))
-            "invited" -> Invited(json.optLong("id"), json.optBoolean("ok"), json.optString("reason"))
+            "invited" -> Invited(json.optLong("id"), json.optBoolean("ok"), json.optString("reason"), error(json))
             "listings" -> ListingsUpdate(listings(json))
-            "finding" -> Finding(json.optBoolean("ok"), json.optString("reason"))
-            "opened" -> Opened(json.optBoolean("ok"), json.optString("reason"))
-            "joining" -> Joining(json.optBoolean("ok"), json.optString("reason"))
-            "refreshing" -> Refreshing(json.optBoolean("ok"), json.optString("reason"))
+            "finding" -> Finding(json.optBoolean("ok"), json.optString("reason"), error(json))
+            "opened" -> Opened(json.optBoolean("ok"), json.optString("reason"), error(json))
+            "joining" -> Joining(json.optBoolean("ok"), json.optString("reason"), error(json))
+            "refreshing" -> Refreshing(json.optBoolean("ok"), json.optString("reason"), error(json))
             "plugin" -> PluginVersion(json.optString("version"))
             "queuestatus" -> QueueUpdate(json.optJSONObject("status")?.let(::queue))
             "character" -> CharacterUpdate(json.optJSONObject("character")?.let(::profile))
             "itemicons" -> ItemIconsUpdate(text)
-            "duty" -> DutyReply(json.optString("action"), json.optBoolean("ok"), json.optString("reason"))
+            "duty" -> DutyReply(json.optString("action"), json.optBoolean("ok"), json.optString("reason"), error(json))
             "recruit" -> RecruitUpdate(recruit(json))
-            "recruiting" -> Recruiting(json.optBoolean("ok"), json.optString("reason"))
+            "recruiting" -> Recruiting(json.optBoolean("ok"), json.optString("reason"), error(json))
             "bis" -> BisUpdate(Bis(json.optString("link").takeIf { !json.isNull("link") }, json.optJSONObject("set")?.let(::bis)))
-            "bislinked" -> BisLinked(json.optBoolean("ok"), json.optString("reason"), objects(json, "choices").map { BisChoice(it.optString("name"), it.optString("link"), it.optDouble("gcd"), bisStats(it)) })
+            "bislinked" -> BisLinked(json.optBoolean("ok"), json.optString("reason"), error(json), objects(json, "choices").map { BisChoice(it.optString("name"), it.optString("link"), it.optDouble("gcd"), bisStats(it)) })
             "bye" -> Bye
             else -> item(json)?.let(::Live)
         }
@@ -202,6 +211,8 @@ object Protocol {
         .put("type", "bislink")
         .put("link", link)
         .toString()
+
+    private fun error(json: JSONObject) = GameText.clean(json.optString("error"))
 
     private fun recruit(json: JSONObject) = RecruitState(
         json.optBoolean("open"),

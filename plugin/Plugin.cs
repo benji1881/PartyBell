@@ -40,10 +40,11 @@ public sealed class Plugin : IDalamudPlugin
         readyCheck = new ReadyCheck(feed, config, tracker);
         queue = new DutyQueue(feed, config);
         finder = new PartyFinder(feed, config, tracker);
-        var sender = new ChatSender(config, tracker);
+        var errors = new GameErrors();
+        var sender = new ChatSender(config, tracker, errors);
         bis = new BestInSlot(config);
-        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(config, tracker), finder, queue, bis);
-        chat = new ChatRelay(config, feed, tracker, sender);
+        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(config, tracker), finder, queue, bis, errors);
+        chat = new ChatRelay(config, feed, tracker, sender, errors);
         window = new MainWindow(config, server, feed);
         windows.AddWindow(window);
         server.Restart();

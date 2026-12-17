@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicInteger
 
 object PartyState {
     private const val FEED_SIZE = 200
@@ -35,6 +36,7 @@ object PartyState {
     private val postedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val noticesFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val invites = mutableMapOf<Long, Friend>()
+    private val unanswered = AtomicInteger()
     private var nextId = 1L
     private var friendsAskedAt = 0L
     private var quietRefresh = false
@@ -72,6 +74,7 @@ object PartyState {
     }
 
     fun apply(incoming: Incoming) {
+        if (incoming is Reply && incoming !is Said && incoming !is Answered && incoming !is Refreshing) unanswered.decrementAndGet()
         when (incoming) {
             is PartyUpdate -> partyFlow.value = incoming.party
             is History -> {
@@ -96,7 +99,7 @@ object PartyState {
                 (item as? ChatItem)?.takeIf { it.self }?.let(::echoed)
             }
             is Said -> update(incoming.id) {
-                if (incoming.ok) it.copy(state = SendState.Sent) else it.copy(state = SendState.Failed, reason = incoming.error.ifEmpty { Reasons.chat(incoming.reason) })
+                if (incoming.ok) it.copy(state = SendState.Sent) else it.copy(state = SendState.Failed, reason = incoming.problem(Reasons::chat))
             }
             is FriendsUpdate -> {
                 friendsFlow.value = incoming.friends
@@ -104,7 +107,7 @@ object PartyState {
             }
             is CompanyUpdate -> companyFlow.value = incoming.member
             is Invited -> invites.remove(incoming.id)?.let { friend ->
-                noticesFlow.tryEmit(if (incoming.ok) "Invited ${friend.name}" else Reasons.invite(incoming.reason))
+                noticesFlow.tryEmit(if (incoming.ok) "Invited ${friend.name}" else incoming.problem(Reasons::invite))
             }
             is ListingsUpdate -> {
                 val update = incoming.listings
@@ -113,29 +116,29 @@ object PartyState {
             }
             is Finding -> if (!incoming.ok) {
                 findingFlow.value = false
-                noticesFlow.tryEmit(Reasons.find(incoming.reason))
+                noticesFlow.tryEmit(incoming.problem(Reasons::find))
             }
             is Refreshing -> if (!incoming.ok) {
                 refreshingFriendsFlow.value = false
-                if (!quietRefresh) noticesFlow.tryEmit(Reasons.friends(incoming.reason))
+                if (!quietRefresh) noticesFlow.tryEmit(incoming.problem(Reasons::friends))
             } else if (friendsFlow.value.loaded) {
                 refreshingFriendsFlow.value = false
             }
-            is Opened -> noticesFlow.tryEmit(if (incoming.ok) "Opened in the game" else Reasons.open(incoming.reason))
-            is Joining -> noticesFlow.tryEmit(if (incoming.ok) "Join request sent" else Reasons.join(incoming.reason))
+            is Opened -> noticesFlow.tryEmit(if (incoming.ok) "Opened in the game" else incoming.problem(Reasons::open))
+            is Joining -> noticesFlow.tryEmit(if (incoming.ok) "Join request sent" else incoming.problem(Reasons::join))
             is QueueUpdate -> queueFlow.value = incoming.status
             is CharacterUpdate -> characterFlow.value = incoming.profile
             // A closed recruitment window sends no duties; keep the last list so a picked duty still shows its name.
             is RecruitUpdate -> recruitFlow.value = incoming.state.let { if (!it.open && it.duties.isEmpty()) it.copy(duties = recruitFlow.value.duties) else it }
             is BisUpdate -> bisFlow.value = incoming.bis
-            is BisLinked -> if (incoming.choices.isNotEmpty()) bisChoicesFlow.value = incoming.choices else noticesFlow.tryEmit(if (incoming.ok) "BiS saved" else Reasons.bis(incoming.reason))
+            is BisLinked -> if (incoming.choices.isNotEmpty()) bisChoicesFlow.value = incoming.choices else noticesFlow.tryEmit(if (incoming.ok) "BiS saved" else incoming.problem(Reasons::bis))
             is Recruiting -> {
                 postingFlow.value = false
-                noticesFlow.tryEmit(if (incoming.ok) "Listing posted" else Reasons.recruit(incoming.reason))
+                noticesFlow.tryEmit(if (incoming.ok) "Listing posted" else incoming.problem(Reasons::recruit))
                 if (incoming.ok) postedFlow.tryEmit(Unit)
             }
             is DutyReply -> when {
-                !incoming.ok -> noticesFlow.tryEmit(Reasons.duty(incoming.reason))
+                !incoming.ok -> noticesFlow.tryEmit(incoming.problem(Reasons::duty))
                 incoming.action == DutyAction.LEAVE -> noticesFlow.tryEmit("Left the queue")
             }
             Bye -> {
@@ -232,6 +235,7 @@ object PartyState {
 
     fun disconnected() {
         sender = null
+        if (unanswered.getAndSet(0) > 0) noticesFlow.tryEmit(Reasons.NO_ANSWER)
         ItemIcons.forget()
         invites.clear()
         findingFlow.value = false
@@ -281,7 +285,7 @@ object PartyState {
     // Sends a request to the plugin, or tells the user the phone isn't connected.
     private fun request(json: String): Boolean {
         val sent = sender?.invoke(json) == true
-        if (!sent) noticesFlow.tryEmit(Reasons.NOT_CONNECTED)
+        if (sent) unanswered.incrementAndGet() else noticesFlow.tryEmit(Reasons.NOT_CONNECTED)
         return sent
     }
 

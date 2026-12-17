@@ -29,6 +29,8 @@ internal sealed class Inviter(Configuration config, PartyTracker tracker)
             return Reason.Offline;
 
         var proxy = InfoProxyPartyInvite.Instance();
+        if (proxy == null)
+            return Reason.NotReady;
         var sent = friend->CurrentWorld == Services.PlayerState.CurrentWorld.RowId
             ? proxy->InviteToParty(friend->ContentId, invite.Name, friend->HomeWorld)
             : proxy->InviteToPartyContentId(friend->ContentId, friend->HomeWorld);

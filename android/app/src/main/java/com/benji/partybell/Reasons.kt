@@ -3,6 +3,7 @@ package com.benji.partybell
 // Turns the plugin's reason codes (plugin/Reason.cs) into text for the phone.
 object Reasons {
     const val NOT_CONNECTED = "Not connected"
+    const val NO_ANSWER = "Disconnected before the game answered"
     const val TOO_LONG = "Too long for the game chat"
     const val COMMAND = "Commands can't be sent from the phone"
 

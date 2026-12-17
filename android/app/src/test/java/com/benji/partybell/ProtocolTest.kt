@@ -25,6 +25,15 @@ class ProtocolTest {
     }
 
     @Test
+    fun theGamesOwnErrorWinsOverTheReason() {
+        val refused = Protocol.parse("""{"type":"invited","id":4,"ok":false,"reason":"game","error":"The party is full."}""") as Invited
+        val offline = Protocol.parse("""{"type":"invited","id":5,"ok":false,"reason":"offline"}""") as Invited
+
+        assertEquals("The party is full.", refused.problem(Reasons::invite))
+        assertEquals("They're offline", offline.problem(Reasons::invite))
+    }
+
+    @Test
     fun challengeNeedsAFullNonce() {
         assertNotNull(Protocol.challenge("""{"v":9,"nonce":"${base64(Crypto.NONCE_SIZE)}","ephemeral":""}"""))
         assertNull(Protocol.challenge("""{"v":9,"nonce":"${base64(4)}"}"""))

@@ -133,14 +133,14 @@ class Notifier(private val context: Context, private val settings: AppSettings) 
     fun answered(answer: Answered) = readyStatus(
         when {
             answer.ok -> if (answer.ready) "You're ready" else "You're not ready"
-            else -> couldNotAnswer(Reasons.readyCheck(answer.reason))
+            else -> couldNotAnswer(answer.problem(Reasons::readyCheck))
         }
     )
 
     fun dutying(action: String) = queueStatus(if (action == DutyAction.COMMENCE) "Commencing…" else "Withdrawing…")
 
     fun dutied(reply: DutyReply) {
-        if (!reply.ok) queueStatus(couldNotAnswer(Reasons.duty(reply.reason)))
+        if (!reply.ok) queueStatus(couldNotAnswer(reply.problem(Reasons::duty)))
     }
 
     private fun couldNotAnswer(reason: String) = "Couldn't answer: " + reason.replaceFirstChar(Char::lowercase)

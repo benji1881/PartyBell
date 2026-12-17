@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\plugin\GameErrors.cs" />
     <Compile Include="..\plugin\Member.cs" />
     <Compile Include="..\plugin\Network.cs" />
     <Compile Include="..\plugin\PairedPhone.cs" />
@@ -17,6 +18,7 @@
     <Compile Include="..\plugin\PartyEvent.cs" />
     <Compile Include="..\plugin\PartySnapshot.cs" />
     <Compile Include="..\plugin\PartyTracker.cs" />
+    <Compile Include="..\plugin\Reason.cs" />
     <Compile Include="..\plugin\Sealer.cs" />
     <Compile Include="..\plugin\SecretStore.cs" />
     <Compile Include="..\plugin\SecureChannel.cs" />

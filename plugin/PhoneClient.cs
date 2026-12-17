@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace PartyBell;
 
-internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer sealer, ChatSender chat, ReadyCheck readyCheck, Inviter inviter, PartyFinder finder, DutyQueue queue, BestInSlot bis)
+internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer sealer, ChatSender chat, ReadyCheck readyCheck, Inviter inviter, PartyFinder finder, DutyQueue queue, BestInSlot bis, GameErrors errors)
 {
     private const int MaxMessageSize = 8192;
     private const int MaxQueued = 1000;
@@ -145,43 +145,58 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
         }
         catch (Exception e)
         {
-            Services.Log.Error(e, "A phone request failed.");
+            Services.Log.Error(e, "Could not answer a phone.");
         }
     }
 
-    private async Task<string> Said(Say say)
-    {
-        var (reason, error) = await chat.Send(say);
-        return Messages.Said(say.Id, reason, error);
-    }
+    private async Task<string> Said(Say say) => Messages.Said(say.Id, await Try(() => chat.Send(say)));
 
-    private async Task<string> Answered(Answer answer) => Messages.Answered(answer.Ready, await readyCheck.Answer(answer.Ready));
+    private async Task<string> Answered(Answer answer) => Messages.Answered(answer.Ready, await Try(() => errors.Explain(() => readyCheck.Answer(answer.Ready))));
 
-    private async Task<string> Dutied(DutyAction duty) => Messages.Duty(duty.Action, await queue.Act(duty.Action));
+    private async Task<string> Dutied(DutyAction duty) => Messages.Duty(duty.Action, await Try(() => errors.Explain(() => queue.Act(duty.Action))));
 
-    private async Task<string> Invited(Invite invite) => Messages.Invited(invite.Id, await inviter.Send(invite));
+    private async Task<string> Invited(Invite invite) => Messages.Invited(invite.Id, await Try(() => errors.Watch(() => inviter.Send(invite))));
 
-    private async Task<string> Found(Finder request) => Messages.Finding(await finder.Request(request));
+    private async Task<string> Found(Finder request) => Messages.Finding(await Try(() => errors.Watch(() => finder.Request(request))));
 
-    private async Task<string> Opened(OpenListing open) => Messages.Opened(await finder.Open(open));
+    private async Task<string> Opened(OpenListing open) => Messages.Opened(await Try(() => errors.Watch(() => finder.Open(open))));
 
-    private async Task<string> Joined(JoinListing join) => Messages.Joining(await finder.Join(join));
+    private async Task<string> Joined(JoinListing join) => Messages.Joining(await Try(() => errors.Watch(() => finder.Join(join))));
 
-    private async Task<string> Recruited(Recruit recruit) => Messages.Recruiting(await finder.Recruit(recruit));
+    private async Task<string> Recruited(Recruit recruit) => Messages.Recruiting(await Try(() => errors.Explain(() => finder.Recruit(recruit))));
+
+    private async Task<string> Refreshed() => Messages.Refreshing(await Try(() => errors.Explain(FriendList.Refresh)));
 
     private async Task<string> Linked(BisLink link)
     {
-        if (link.TooLong)
-            return Messages.BisLinked(Reason.TooLong, []);
-        var (reason, choices) = await bis.Link(link.Link);
-        return Messages.BisLinked(reason, choices);
+        IReadOnlyList<BisChoice> choices = [];
+        var outcome = await Try(async () =>
+        {
+            if (link.TooLong)
+                return new Outcome(Reason.TooLong);
+            (var reason, choices) = await bis.Link(link.Link);
+            return new Outcome(reason);
+        });
+        return Messages.BisLinked(outcome, choices);
+    }
+
+    // A request that breaks still gets an answer, so the phone never waits for nothing.
+    private static async Task<Outcome> Try(Func<Task<Outcome>> request)
+    {
+        try
+        {
+            return await request();
+        }
+        catch (Exception e)
+        {
+            Services.Log.Error(e, "A phone request failed.");
+            return new Outcome(Reason.Failed);
+        }
     }
 
     // Game files are read on the framework thread, like the rest of the game data.
     private static Task<string> ItemIcons(ItemIconRequest request) =>
         Services.Framework.RunOnFrameworkThread(() => Messages.ItemIcons(JobIcons.Items(request.Ids)));
-
-    private static async Task<string> Refreshed() => Messages.Refreshing(await FriendList.Refresh());
 
     private static bool IsDisconnect(Exception e) => e is WebSocketException or IOException or OperationCanceledException or ObjectDisposedException;
 }

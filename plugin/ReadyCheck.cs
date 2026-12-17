@@ -75,7 +75,7 @@ internal sealed unsafe class ReadyCheck : IDisposable
 
         var status = OwnStatus();
         if (own == ReadyCheckStatus.AwaitingResponse && status is ReadyCheckStatus.Ready or ReadyCheckStatus.NotReady)
-            feed.Broadcast(Messages.Answered(status == ReadyCheckStatus.Ready, null));
+            feed.Broadcast(Messages.Answered(status == ReadyCheckStatus.Ready, new Outcome(null)));
         own = status;
     }
 
@@ -88,7 +88,7 @@ internal sealed unsafe class ReadyCheck : IDisposable
         feed.Broadcast(Messages.Dismiss(AlertKind.ReadyCheck));
     }
 
-    public Task<string?> Answer(bool ready) => PhoneGate.Run(config.AllowPhoneReadyCheck, () => Click(ready));
+    public Task<string?> Answer(bool ready) => PhoneGate.Run(config.AllowPhoneReadyCheck, () => Click(ready), () => !running || OwnStatus() != ReadyCheckStatus.AwaitingResponse);
 
     private void OnStart(AgentReadyCheck* agent)
     {

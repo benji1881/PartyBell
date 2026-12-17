@@ -61,38 +61,39 @@ internal static class Messages
     public static string History(IEnumerable<string> items, bool reset, bool all = false) =>
         $"{{\"type\":\"history\",\"reset\":{(reset ? "true" : "false")},\"all\":{(all ? "true" : "false")},\"items\":[{string.Join(',', items)}]}}";
 
-    public static string Said(long id, string? reason, string error) => Reply("said", reason, new { id, error });
+    public static string Said(long id, Outcome outcome) => Reply("said", outcome, new { id });
 
-    public static string Invited(long id, string? reason) => Reply("invited", reason, new { id });
+    public static string Invited(long id, Outcome outcome) => Reply("invited", outcome, new { id });
 
-    public static string Answered(bool ready, string? reason) => Reply("answered", reason, new { ready });
+    public static string Answered(bool ready, Outcome outcome) => Reply("answered", outcome, new { ready });
 
-    public static string Duty(string action, string? reason) => Reply("duty", reason, new { action });
+    public static string Duty(string action, Outcome outcome) => Reply("duty", outcome, new { action });
 
-    public static string Finding(string? reason) => Reply("finding", reason);
+    public static string Finding(Outcome outcome) => Reply("finding", outcome);
 
-    public static string Refreshing(string? reason) => Reply("refreshing", reason);
+    public static string Refreshing(Outcome outcome) => Reply("refreshing", outcome);
 
-    public static string Opened(string? reason) => Reply("opened", reason);
+    public static string Opened(Outcome outcome) => Reply("opened", outcome);
 
-    public static string Joining(string? reason) => Reply("joining", reason);
+    public static string Joining(Outcome outcome) => Reply("joining", outcome);
 
     public static string Recruit(bool open, IReadOnlyList<RecruitDuty> duties) =>
         Json(new { type = "recruit", open, duties });
 
-    public static string Recruiting(string? reason) => Reply("recruiting", reason);
+    public static string Recruiting(Outcome outcome) => Reply("recruiting", outcome);
 
     public static string Bis(string? link, BisView? set) => Json(new { type = "bis", link, set });
 
-    public static string BisLinked(string? reason, IReadOnlyList<BisChoice> choices) => Reply("bislinked", reason, new { choices });
+    public static string BisLinked(Outcome outcome, IReadOnlyList<BisChoice> choices) => Reply("bislinked", outcome, new { choices });
 
     // The answer to a phone request: ok, or the reason it failed, plus any fields that say which request it was.
-    private static string Reply(string type, string? reason, object? fields = null)
+    private static string Reply(string type, Outcome outcome, object? fields = null)
     {
         var reply = fields == null ? new JsonObject() : JsonSerializer.SerializeToNode(fields, Options)!.AsObject();
         reply["type"] = type;
-        reply["ok"] = reason == null;
-        reply["reason"] = reason ?? "";
+        reply["ok"] = outcome.Reason == null;
+        reply["reason"] = outcome.Reason ?? "";
+        reply["error"] = outcome.Error;
         return reply.ToJsonString(Options);
     }
 

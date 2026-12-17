@@ -4,6 +4,7 @@ using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
+using Lumina.Excel.Sheets;
 
 namespace PartyBell;
 
@@ -11,28 +12,44 @@ internal sealed class ChatRelay : IDisposable
 {
     private static readonly string CrossWorld = SeIconChar.CrossWorld.ToIconString();
 
+    // The Party Finder's "retrieving information" line, which the game sends as an error.
+    private const uint Retrieving = 968;
+
     private readonly Configuration config;
     private readonly Feed feed;
     private readonly PartyTracker tracker;
     private readonly ChatSender chat;
+    private readonly GameErrors errors;
+    private readonly string retrieving = Services.DataManager.GetExcelSheet<LogMessage>().GetRowOrDefault(Retrieving)?.Text.ExtractText() ?? "";
 
-    public ChatRelay(Configuration config, Feed feed, PartyTracker tracker, ChatSender chat)
+    public ChatRelay(Configuration config, Feed feed, PartyTracker tracker, ChatSender chat, GameErrors errors)
     {
         this.config = config;
         this.feed = feed;
         this.tracker = tracker;
         this.chat = chat;
+        this.errors = errors;
         Services.ChatGui.ChatMessage += OnChatMessage;
+        Services.ToastGui.ErrorToast += OnErrorToast;
         Services.ClientState.Logout += OnLogout;
     }
 
     public void Dispose()
     {
         Services.ChatGui.ChatMessage -= OnChatMessage;
+        Services.ToastGui.ErrorToast -= OnErrorToast;
         Services.ClientState.Logout -= OnLogout;
     }
 
     private void OnLogout(int type, int code) => chat.Received("");
+
+    private void OnErrorToast(ref SeString message, ref bool handled) => Failed(message.TextValue);
+
+    private void Failed(string error)
+    {
+        if (error != retrieving)
+            errors.Add(error);
+    }
 
     private void OnChatMessage(IHandleableChatMessage message)
     {
@@ -41,7 +58,10 @@ internal sealed class ChatRelay : IDisposable
         else if (message.LogKind == XivChatType.TellOutgoing)
             chat.Delivered(message.Message.TextValue);
         else if (message.LogKind == XivChatType.ErrorMessage)
+        {
             chat.Failed(message.Message.TextValue);
+            Failed(message.Message.TextValue);
+        }
         if (Channel(message.LogKind) is not { } channel || !Enabled(channel))
             return;
 
