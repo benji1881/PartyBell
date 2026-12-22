@@ -62,6 +62,36 @@ internal static class PartyReader
         return new PartySnapshot(members, InfoProxyCrossRealm.IsAllianceRaid() ? AllianceSize : GroupSize);
     }
 
+    public static unsafe string? NameOf(ulong id)
+    {
+        var party = Services.PartyList;
+        for (var i = 0; i < party.Length; i++)
+        {
+            if (party[i] is { } member && (ulong)member.ContentId == id)
+                return member.Name.TextValue;
+        }
+        for (var i = 0; party.IsAlliance && i < AllianceSlots; i++)
+        {
+            var address = party.GetAllianceMemberAddress(i);
+            if (address != IntPtr.Zero && party.CreateAllianceMemberReference(address) is { } member && member.EntityId == id && member.Name.TextValue.Length > 0)
+                return member.Name.TextValue;
+        }
+        if (!InfoProxyCrossRealm.IsCrossRealmParty())
+            return null;
+        var groups = Math.Max(1, (int)InfoProxyCrossRealm.Instance()->GroupCount);
+        for (var group = 0; group < groups; group++)
+        {
+            var count = InfoProxyCrossRealm.GetGroupMemberCount(group);
+            for (uint i = 0; i < count; i++)
+            {
+                var member = InfoProxyCrossRealm.GetGroupMember(i, group);
+                if (member != null && member->ContentId == id)
+                    return member->NameString;
+            }
+        }
+        return null;
+    }
+
     public static Member Self()
     {
         var player = Services.PlayerState;

@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Text;
 using System.Threading.Tasks;
-using FFXIVClientStructs.FFXIV.Client.System.String;
-using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace PartyBell;
 
@@ -89,7 +87,7 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
         return Encoding.UTF8.GetByteCount(prefix + text) > MaxBytes ? Reason.TooLong : null;
     }
 
-    private unsafe string? Post(string channel, string line)
+    private string? Post(string channel, string line)
     {
         if (!Services.PlayerState.IsLoaded)
             return Reason.NotReady;
@@ -102,22 +100,7 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
         if (channel == FreeCompany && !Company.IsMember)
             return Reason.NoFreeCompany;
 
-        var message = Utf8String.FromString(line);
-        try
-        {
-            message->SanitizeString(
-                AllowedEntities.UppercaseLetters | AllowedEntities.LowercaseLetters | AllowedEntities.Numbers |
-                AllowedEntities.SpecialCharacters | AllowedEntities.CharacterList | AllowedEntities.OtherCharacters |
-                AllowedEntities.Payloads | AllowedEntities.Unknown9);
-            if (message->ToString() != line)
-                return Reason.Unsupported;
-            UIModule.Instance()->ProcessChatBoxEntry(message);
-            return null;
-        }
-        finally
-        {
-            message->Dtor(true);
-        }
+        return GameCommand.Run(line);
     }
 
     private bool IsReply(Say say) => say.Channel == Tell && say.To.Equals(replyTo, StringComparison.OrdinalIgnoreCase);

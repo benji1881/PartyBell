@@ -8,6 +8,27 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ProtocolTest {
+    @Test
+    fun readyCheckResultNamesWhoIsNotReady() {
+        val item = (Protocol.parse("""{"type":"event","kind":"readycheckdone","count":3,"names":["A B","C D"],"time":1}""") as Live).item as PartyEventItem
+        assertEquals("Not ready: A B, C D and 1 more", item.text)
+        assertEquals("2 not ready", notReadyText(2, emptyList()))
+        assertEquals("Everyone is ready", notReadyText(0, emptyList()))
+    }
+
+    @Test
+    fun readsTheRunningReadyCheck() {
+        val update = Protocol.parse("""{"type":"readystate","check":{"state":"asking","expires":5,"actions":true,"count":0,"names":[]}}""") as ReadyUpdate
+        assertEquals(ReadyCheckStatus(ReadyState.Asking, 5, true, 0, emptyList()), update.check)
+        assertEquals(ReadyUpdate(null), Protocol.parse("""{"type":"readystate","check":null}"""))
+    }
+
+    @Test
+    fun readsWhyAReadyCheckDidNotStart() {
+        val reply = Protocol.parse("""{"type":"readystarted","ok":false,"reason":"not leader"}""") as ReadyStarted
+        assertEquals("Only the party leader can start a ready check", reply.problem(Reasons::startReadyCheck))
+    }
+
     private fun base64(size: Int) = Base64.getEncoder().encodeToString(ByteArray(size))
 
     @Test

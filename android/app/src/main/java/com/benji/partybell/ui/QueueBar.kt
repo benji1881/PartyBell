@@ -65,8 +65,8 @@ private const val MAX_PILLS = 3
 private const val SHORT_WAIT = 5
 private const val LONG_WAIT = 30
 private const val LAST_POSITION = 50
-private const val TINT_ALPHA = 0.16f
-private val BarShape = RoundedCornerShape(20.dp)
+internal const val TINT_ALPHA = 0.16f
+internal val BarShape = RoundedCornerShape(20.dp)
 private val Hourglass = ImageVector.Builder("Hourglass", 24.dp, 24.dp, 24f, 24f)
     .addPath(
         PathParser().parsePathString(
@@ -215,7 +215,7 @@ private fun Details(status: QueueStatus, others: List<String>, elapsed: Long, to
                 ActionButton("Withdraw", AppColors.background, AppColors.text, Modifier.weight(1f)) { PartyState.duty(DutyAction.WITHDRAW) }
                 ActionButton("Commence", AppColors.accent, AppColors.onAccent, Modifier.weight(1f)) { PartyState.duty(DutyAction.COMMENCE) }
             } else {
-                ActionButton("Leave queue", AppColors.background, AppColors.red, Modifier.weight(1f), onLeave)
+                ActionButton("Leave queue", AppColors.background, AppColors.red, Modifier.weight(1f), onClick = onLeave)
             }
         }
     }
@@ -227,13 +227,13 @@ private fun LeaveDialog(status: QueueStatus, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ActionButton(label: String, background: Color, color: Color, modifier: Modifier, onClick: () -> Unit) {
+internal fun ActionButton(label: String, background: Color, color: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(CircleShape)
             .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp),
     ) {
         Text(label, color = color, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
@@ -290,7 +290,7 @@ private fun waitText(minutes: Int) = when (minutes) {
     else -> ">${LONG_WAIT}m"
 }
 
-private fun clock(ms: Long): String {
+internal fun clock(ms: Long): String {
     val seconds = (ms / 1000).coerceAtLeast(0)
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }

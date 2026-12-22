@@ -28,6 +28,9 @@ object PartyState {
     private val refreshingFriendsFlow = MutableStateFlow(false)
     private val linkFlow = MutableStateFlow(Link.Ok)
     private val queueFlow = MutableStateFlow<QueueStatus?>(null)
+    private val readyCheckFlow = MutableStateFlow<ReadyCheckStatus?>(null)
+    private val readyStartsFlow = MutableStateFlow(false)
+    private val readyRefusalsFlow = MutableStateFlow(0)
     private val characterFlow = MutableStateFlow<Profile?>(null)
     private val bisFlow = MutableStateFlow(Bis())
     private val bisChoicesFlow = MutableStateFlow<List<BisChoice>>(emptyList())
@@ -54,6 +57,9 @@ object PartyState {
     val refreshingFriends: StateFlow<Boolean> = refreshingFriendsFlow.asStateFlow()
     val link: StateFlow<Link> = linkFlow.asStateFlow()
     val queue: StateFlow<QueueStatus?> = queueFlow.asStateFlow()
+    val readyCheck: StateFlow<ReadyCheckStatus?> = readyCheckFlow.asStateFlow()
+    val readyStarts: StateFlow<Boolean> = readyStartsFlow.asStateFlow()
+    val readyRefusals: StateFlow<Int> = readyRefusalsFlow.asStateFlow()
     val character: StateFlow<Profile?> = characterFlow.asStateFlow()
     val bis: StateFlow<Bis> = bisFlow.asStateFlow()
     val bisChoices: StateFlow<List<BisChoice>> = bisChoicesFlow.asStateFlow()
@@ -127,6 +133,12 @@ object PartyState {
             is Opened -> noticesFlow.tryEmit(if (incoming.ok) "Opened in the game" else incoming.problem(Reasons::open))
             is Joining -> noticesFlow.tryEmit(if (incoming.ok) "Join request sent" else incoming.problem(Reasons::join))
             is QueueUpdate -> queueFlow.value = incoming.status
+            is ReadyUpdate -> {
+                readyCheckFlow.value = incoming.check
+                readyStartsFlow.value = true
+            }
+            is ReadyStarted -> if (!incoming.ok) readyRefused(incoming.problem(Reasons::startReadyCheck))
+            is Answered -> if (!incoming.ok) readyRefused(incoming.problem(Reasons::readyCheck))
             is CharacterUpdate -> characterFlow.value = incoming.profile
             // A closed recruitment window sends no duties; keep the last list so a picked duty still shows its name.
             is RecruitUpdate -> recruitFlow.value = incoming.state.let { if (!it.open && it.duties.isEmpty()) it.copy(duties = recruitFlow.value.duties) else it }
@@ -144,12 +156,14 @@ object PartyState {
             Bye -> {
                 listingsFlow.value = emptyMap()
                 queueFlow.value = null
+                readyCheckFlow.value = null
+                readyStartsFlow.value = false
                 characterFlow.value = null
                 bisFlow.value = Bis()
                 recruitFlow.value = RecruitState()
                 postingFlow.value = false
             }
-            is IconsUpdate, is ItemIconsUpdate, is Answered, is Dismiss, is PluginVersion -> Unit
+            is IconsUpdate, is ItemIconsUpdate, is Dismiss, is PluginVersion -> Unit
         }
     }
 
@@ -206,6 +220,13 @@ object PartyState {
 
     fun answer(ready: Boolean): Boolean = sender?.invoke(Protocol.answer(ready)) == true
 
+    fun startReadyCheck(): Boolean = request(Protocol.startReadyCheck())
+
+    private fun readyRefused(problem: String) {
+        readyRefusalsFlow.value++
+        noticesFlow.tryEmit(problem)
+    }
+
     fun duty(action: String): Boolean = request(Protocol.duty(action))
 
     fun recruit(form: RecruitForm) {
@@ -241,6 +262,8 @@ object PartyState {
         findingFlow.value = false
         refreshingFriendsFlow.value = false
         queueFlow.value = null
+        readyCheckFlow.value = null
+        readyStartsFlow.value = false
         characterFlow.value = null
         bisFlow.value = Bis()
         recruitFlow.value = RecruitState()

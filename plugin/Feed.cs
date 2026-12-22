@@ -18,6 +18,7 @@ internal sealed class Feed
     private string friends = Messages.Friends(null);
     private string company = Messages.Company(false);
     private string queue = Messages.QueueStatus(null);
+    private string readyCheck = Messages.ReadyState(null);
     private string character = Messages.Character(null);
     private string recruit = Messages.Recruit(false, []);
     private string bis = Messages.Bis(null, null);
@@ -46,6 +47,8 @@ internal sealed class Feed
     public void SetCompany(string json) => Replace(ref company, json);
 
     public void SetQueue(string json) => Replace(ref queue, json);
+
+    public void SetReadyCheck(string json) => Replace(ref readyCheck, json);
 
     public void SetCharacter(string json) => Replace(ref character, json);
 
@@ -115,6 +118,7 @@ internal sealed class Feed
             client.Send(friends);
             client.Send(company);
             client.Send(queue);
+            client.Send(readyCheck);
             client.Send(character);
             client.Send(recruit);
             client.Send(bis);

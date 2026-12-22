@@ -47,7 +47,7 @@ private val TileGap = 5.dp
 private val MaxTile = 32.dp
 
 @Composable
-fun PartyStrip(party: Party, modifier: Modifier = Modifier) {
+fun PartyStrip(party: Party, modifier: Modifier = Modifier, footer: @Composable () -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf(false) }
     val inParty = party.members.size > 1
     val groups = party.members.groupBy { it.group }.values.map { members -> members.sortedBy { roleRank(it.role) } }
@@ -125,6 +125,7 @@ fun PartyStrip(party: Party, modifier: Modifier = Modifier) {
                     members.forEach { MemberRow(it) }
                     if (index == 0) repeat(slots - members.size.coerceAtMost(slots)) { OpenSlotRow() }
                 }
+                footer()
             }
         }
     }

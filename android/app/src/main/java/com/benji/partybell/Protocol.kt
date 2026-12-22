@@ -50,6 +50,10 @@ data class PluginVersion(val version: String) : Incoming
 
 data class QueueUpdate(val status: QueueStatus?) : Incoming
 
+data class ReadyUpdate(val check: ReadyCheckStatus?) : Incoming
+
+data class ReadyStarted(override val ok: Boolean, override val reason: String, override val error: String) : Reply
+
 data class CharacterUpdate(val profile: Profile?) : Incoming
 
 data class ItemIconsUpdate(val text: String) : Incoming
@@ -92,6 +96,8 @@ object Protocol {
             "refreshing" -> Refreshing(json.optBoolean("ok"), json.optString("reason"), error(json))
             "plugin" -> PluginVersion(json.optString("version"))
             "queuestatus" -> QueueUpdate(json.optJSONObject("status")?.let(::queue))
+            "readystate" -> ReadyUpdate(json.optJSONObject("check")?.let(::readyCheck))
+            "readystarted" -> ReadyStarted(json.optBoolean("ok"), json.optString("reason"), error(json))
             "character" -> CharacterUpdate(json.optJSONObject("character")?.let(::profile))
             "itemicons" -> ItemIconsUpdate(text)
             "duty" -> DutyReply(json.optString("action"), json.optBoolean("ok"), json.optString("reason"), error(json))
@@ -168,6 +174,10 @@ object Protocol {
 
     fun refreshFriends(): String = JSONObject()
         .put("type", "friendsrefresh")
+        .toString()
+
+    fun startReadyCheck(): String = JSONObject()
+        .put("type", "readycheck")
         .toString()
 
     fun open(id: String): String = JSONObject()
@@ -290,6 +300,14 @@ object Protocol {
         actions = json.optBoolean("actions"),
     )
 
+    private fun readyCheck(json: JSONObject) = ReadyCheckStatus(
+        state = ReadyState.of(json.optString("state")),
+        expires = json.optLong("expires"),
+        actions = json.optBoolean("actions"),
+        count = json.optInt("count"),
+        names = strings(json, "names"),
+    )
+
     private fun profile(json: JSONObject) = Profile(
         name = json.optString("name"),
         world = json.optString("world"),
@@ -332,6 +350,7 @@ object Protocol {
                 json.optInt("count"),
                 json.optString("detail"),
                 json.optBoolean("answerable"),
+                strings(json, "names"),
             )
         }
         "chat" -> ChatItem(

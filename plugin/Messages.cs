@@ -21,8 +21,11 @@ internal static class Messages
     public static string ReadyCheck(bool answerable) =>
         Json(new { type = "event", kind = AlertKind.ReadyCheck, answerable, time = Now });
 
-    public static string ReadyCheckDone(int notReady) =>
-        Json(new { type = "event", kind = "readycheckdone", count = notReady, time = Now });
+    public static string ReadyCheckDone(int notReady, IReadOnlyList<string> names) =>
+        Json(new { type = "event", kind = "readycheckdone", count = notReady, names, time = Now });
+
+    public static string ReadyState(ReadyCheckView? check) =>
+        Json(new { type = "readystate", check });
 
     public static string Queue(string duty) =>
         Json(new { type = "event", kind = AlertKind.Queue, detail = duty, time = Now });
@@ -66,6 +69,8 @@ internal static class Messages
     public static string Invited(long id, Outcome outcome) => Reply("invited", outcome, new { id });
 
     public static string Answered(bool ready, Outcome outcome) => Reply("answered", outcome, new { ready });
+
+    public static string ReadyStarted(Outcome outcome) => Reply("readystarted", outcome);
 
     public static string Duty(string action, Outcome outcome) => Reply("duty", outcome, new { action });
 

@@ -57,7 +57,7 @@ import com.benji.partybell.Status
 // Small building blocks shared by several screens.
 
 private val OpenSlot = Color(0xFFB9B4A8)
-private const val DISABLED_ALPHA = 0.45f
+internal const val DISABLED_ALPHA = 0.45f
 
 @Composable
 fun Badge(count: Int, modifier: Modifier = Modifier) {

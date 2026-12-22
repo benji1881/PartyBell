@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
 
@@ -18,7 +17,7 @@ internal sealed class Inviter(Configuration config, PartyTracker tracker)
         {
             if (party.Members.Count >= PartyReader.GroupSize)
                 return Reason.PartyFull;
-            if (!party.Members.Any(m => m.Leader && m.Name == Services.PlayerState.CharacterName))
+            if (!party.LedBy(Services.PlayerState.CharacterName))
                 return Reason.NotLeader;
         }
 

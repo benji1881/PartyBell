@@ -80,6 +80,7 @@ internal sealed class MainWindow : Window
         Toggle("Send friend list", config.SendFriends, on => config.SendFriends = on);
         Toggle("Allow writing from phones", config.AllowPhoneChat, on => config.AllowPhoneChat = on);
         Toggle("Allow answering ready checks from phones", config.AllowPhoneReadyCheck, on => config.AllowPhoneReadyCheck = on);
+        Toggle("Allow starting ready checks from phones", config.AllowPhoneStartReadyCheck, on => config.AllowPhoneStartReadyCheck = on);
         Toggle("Allow party invites from phones", config.AllowPhoneInvite, on => config.AllowPhoneInvite = on);
         Toggle("Allow joining listings from phones", config.AllowPhoneJoin, on => config.AllowPhoneJoin = on);
         Toggle("Allow accepting duties from phones", config.AllowPhoneDuty, on => config.AllowPhoneDuty = on);

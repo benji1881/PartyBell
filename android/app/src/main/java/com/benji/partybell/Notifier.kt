@@ -134,7 +134,7 @@ class Notifier(private val context: Context, private val settings: AppSettings) 
     fun answering(ready: Boolean) = readyStatus(if (ready) "Sending ready…" else "Sending not ready…")
 
     fun answered(answer: Answered) {
-        if (answer.ok && manager.activeNotifications.none { it.tag == null && it.id == READY_ID }) return
+        if (manager.activeNotifications.none { it.tag == null && it.id == READY_ID }) return
         readyStatus(
             when {
                 answer.ok -> if (answer.ready) "You're ready" else "You're not ready"

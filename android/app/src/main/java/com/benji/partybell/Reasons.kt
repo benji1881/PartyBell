@@ -86,6 +86,16 @@ object Reasons {
         else -> "The game couldn't post the listing"
     }
 
+    fun startReadyCheck(code: String) = when (code) {
+        DISABLED -> "Starting ready checks from phones is off in the plugin"
+        "no party" -> "You're not in a party"
+        "not leader" -> "Only the party leader can start a ready check"
+        "busy" -> "A ready check is already running"
+        NOT_READY -> GAME_NOT_READY
+        OFFLINE -> NOT_CONNECTED
+        else -> GAME_REFUSED
+    }
+
     fun duty(code: String) = when (code) {
         DISABLED -> "Accepting duties from phones is off in the plugin"
         "not queued" -> "You're not in the queue"

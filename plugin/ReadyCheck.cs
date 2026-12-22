@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
@@ -10,7 +11,10 @@ internal sealed unsafe class ReadyCheck : IDisposable
 {
     private static readonly TimeSpan MaxDuration = TimeSpan.FromSeconds(35);
     private static readonly TimeSpan StartDelay = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan CheckTime = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ResultTime = TimeSpan.FromSeconds(15);
     private const int MinMembers = 2;
+    private const string Command = "/readycheck";
 
     private readonly Feed feed;
     private readonly Configuration config;
@@ -20,6 +24,9 @@ internal sealed unsafe class ReadyCheck : IDisposable
     private bool started;
     private bool running;
     private DateTime startedAt;
+    private DateTime resultUntil;
+    private bool shown;
+    private bool answerable;
     private ReadyCheckStatus own;
 
     public ReadyCheck(Feed feed, Configuration config, PartyTracker tracker)
@@ -58,10 +65,15 @@ internal sealed unsafe class ReadyCheck : IDisposable
             running = true;
             own = OwnStatus();
             feed.Publish(Messages.ReadyCheck(own == ReadyCheckStatus.AwaitingResponse));
+            Show();
             return;
         }
         if (!running)
+        {
+            if (DateTime.UtcNow > resultUntil)
+                Hide();
             return;
+        }
         if (!InParty)
         {
             Reset();
@@ -74,13 +86,17 @@ internal sealed unsafe class ReadyCheck : IDisposable
         }
 
         var status = OwnStatus();
+        if (status == own && answerable == config.AllowPhoneReadyCheck)
+            return;
         if (own == ReadyCheckStatus.AwaitingResponse && status is ReadyCheckStatus.Ready or ReadyCheckStatus.NotReady)
             feed.Broadcast(Messages.Answered(status == ReadyCheckStatus.Ready, new Outcome(null)));
         own = status;
+        Show();
     }
 
     public void Reset()
     {
+        Hide();
         if (!started && !running)
             return;
         started = false;
@@ -89,6 +105,8 @@ internal sealed unsafe class ReadyCheck : IDisposable
     }
 
     public Task<string?> Answer(bool ready) => PhoneGate.Run(config.AllowPhoneReadyCheck, () => Click(ready), () => !running || OwnStatus() != ReadyCheckStatus.AwaitingResponse);
+
+    public Task<string?> Start() => PhoneGate.Run(config.AllowPhoneStartReadyCheck, Begin, () => started || running);
 
     private void OnStart(AgentReadyCheck* agent)
     {
@@ -112,17 +130,66 @@ internal sealed unsafe class ReadyCheck : IDisposable
         running = false;
         if (!InParty || Members() < MinMembers)
         {
+            Hide();
             feed.Broadcast(Messages.Dismiss(AlertKind.ReadyCheck));
             return;
         }
         var notReady = 0;
+        var names = new List<string>();
         foreach (var entry in AgentReadyCheck.Instance()->ReadyCheckEntries)
         {
-            if (entry.ContentId != 0 && entry.Status != ReadyCheckStatus.Ready)
-                notReady++;
+            if (entry.ContentId == 0 || entry.Status == ReadyCheckStatus.Ready)
+                continue;
+            notReady++;
+            if (PartyReader.NameOf(entry.ContentId) is { } name)
+                names.Add(name);
         }
-        feed.Publish(Messages.ReadyCheckDone(notReady));
+        feed.Publish(Messages.ReadyCheckDone(notReady, names));
+        resultUntil = DateTime.UtcNow + ResultTime;
+        Show(new ReadyCheckView(ReadyCheckView.Done, Unix(resultUntil), false, notReady, names));
     }
+
+    private string? Begin()
+    {
+        if (!Services.PlayerState.IsLoaded)
+            return Reason.NotReady;
+        if (tracker.Current is not { Members.Count: >= MinMembers } party)
+            return Reason.NoParty;
+        if (started || running)
+            return Reason.Busy;
+        if (startHook is not { IsEnabled: true })
+            return Reason.Unsupported;
+        return party.LedBy(Services.PlayerState.CharacterName) ? GameCommand.Run(Command) : Reason.NotLeader;
+    }
+
+    private void Show()
+    {
+        var state = own switch
+        {
+            ReadyCheckStatus.AwaitingResponse => ReadyCheckView.Asking,
+            ReadyCheckStatus.Ready => ReadyCheckView.Ready,
+            ReadyCheckStatus.NotReady => ReadyCheckView.NotReady,
+            _ => ReadyCheckView.Waiting,
+        };
+        answerable = config.AllowPhoneReadyCheck;
+        Show(new ReadyCheckView(state, Unix(startedAt + CheckTime), answerable, 0, []));
+    }
+
+    private void Show(ReadyCheckView view)
+    {
+        shown = true;
+        feed.SetReadyCheck(Messages.ReadyState(view));
+    }
+
+    private void Hide()
+    {
+        if (!shown)
+            return;
+        shown = false;
+        feed.SetReadyCheck(Messages.ReadyState(null));
+    }
+
+    private static long Unix(DateTime time) => new DateTimeOffset(time).ToUnixTimeMilliseconds();
 
     private string? Click(bool ready)
     {

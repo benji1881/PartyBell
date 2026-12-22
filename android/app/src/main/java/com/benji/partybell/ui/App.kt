@@ -114,6 +114,7 @@ fun App(settings: AppSettings, request: String?, onRequestHandled: () -> Unit) {
                 }
                 Column(Modifier.weight(1f)) {
                     QueueBar(Modifier.padding(horizontal = 14.dp))
+                    ReadyBar(Modifier.padding(horizontal = 14.dp))
                     LinkBanner(Modifier.padding(horizontal = 14.dp))
                     Row(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                         if (list) {
@@ -207,8 +208,11 @@ private fun PartyScreen(conversation: String, onSelect: (String) -> Unit, onBack
     val outbox by PartyState.outbox.collectAsStateWithLifecycle()
     val status by PartyState.status.collectAsStateWithLifecycle()
     val viewed by PartyState.viewed.collectAsStateWithLifecycle()
+    val profile by PartyState.character.collectAsStateWithLifecycle()
+    val starts by PartyState.readyStarts.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    val leads = starts && status == Status.Connected && party.members.any { it.leader && it.name == profile?.name }
     val hasAlliance = party.isAlliance || feed.any { it is ChatItem && it.channel == ChatChannel.ALLIANCE }
     val channel = if (hasAlliance) conversation else ChatChannel.PARTY
     val items = remember(feed, outbox, channel) { feed.filter { shows(it, channel) } + outbox.filter { it.channel == channel } }
@@ -228,7 +232,9 @@ private fun PartyScreen(conversation: String, onSelect: (String) -> Unit, onBack
             Spacer(Modifier.width(6.dp))
             Text(status.label, color = AppColors.muted, fontSize = 13.sp)
         }
-        PartyStrip(party)
+        PartyStrip(party) {
+            if (leads) ReadyCheckButton(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp))
+        }
         if (hasAlliance) {
             Spacer(Modifier.height(10.dp))
             Tabs(channel, onSelect) { other ->

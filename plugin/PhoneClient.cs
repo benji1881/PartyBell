@@ -15,6 +15,7 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
     private const int MaxMessageSize = 8192;
     private const int MaxQueued = 1000;
     private const string RefreshFriends = "friendsrefresh";
+    private const string StartReadyCheck = "readycheck";
 
     private readonly Channel<string> outbox = Channel.CreateBounded<string>(new BoundedChannelOptions(MaxQueued) { SingleReader = true });
 
@@ -127,6 +128,7 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
                 Recruit.Type => Recruited(Recruit.Read(root)),
                 BisLink.Type => Linked(BisLink.Read(root)),
                 RefreshFriends => Refreshed(),
+                StartReadyCheck => ReadyStarted(),
                 ItemIconRequest.Type => ItemIcons(ItemIconRequest.Read(root)),
                 _ => null,
             };
@@ -152,6 +154,8 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
     private async Task<string> Said(Say say) => Messages.Said(say.Id, await Try(() => chat.Send(say)));
 
     private async Task<string> Answered(Answer answer) => Messages.Answered(answer.Ready, await Try(() => errors.Explain(() => readyCheck.Answer(answer.Ready))));
+
+    private async Task<string> ReadyStarted() => Messages.ReadyStarted(await Try(() => errors.Explain(readyCheck.Start)));
 
     private async Task<string> Dutied(DutyAction duty) => Messages.Duty(duty.Action, await Try(() => errors.Explain(() => queue.Act(duty.Action))));
 

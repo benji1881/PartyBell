@@ -9,5 +9,7 @@ public sealed record PartySnapshot(IReadOnlyList<Member> Members, int Capacity)
 
     public bool IsFull => Members.Count >= Capacity;
 
+    public bool LedBy(string name) => Members.Any(m => m.Leader && m.Name == name);
+
     public bool SameAs(PartySnapshot other) => Capacity == other.Capacity && Members.SequenceEqual(other.Members);
 }

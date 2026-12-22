@@ -90,6 +90,7 @@ data class PartyEventItem(
     val count: Int = 0,
     val detail: String = "",
     val answerable: Boolean = false,
+    val names: List<String> = emptyList(),
 ) : FeedItem {
     val text: String
         get() = when (kind) {
@@ -98,9 +99,16 @@ data class PartyEventItem(
             EventKind.Full -> "Party full"
             EventKind.Disbanded -> "Party disbanded"
             EventKind.ReadyCheck -> "Ready check"
-            EventKind.ReadyCheckDone -> if (count == 0) "Everyone is ready" else "$count not ready"
+            EventKind.ReadyCheckDone -> notReadyText(count, names)
             EventKind.Queue -> "$detail is ready"
         }
+}
+
+fun notReadyText(count: Int, names: List<String>) = when {
+    count == 0 -> "Everyone is ready"
+    names.isEmpty() -> "$count not ready"
+    names.size < count -> "Not ready: ${names.joinToString(", ")} and ${count - names.size} more"
+    else -> "Not ready: ${names.joinToString(", ")}"
 }
 
 fun groupText(kind: EventKind, names: List<String>, shown: Int) = "${listNames(names, shown)} ${verb(kind)}"
@@ -227,6 +235,20 @@ enum class QueueState(val key: String, val label: String) {
         fun of(key: String) = entries.firstOrNull { it.key == key } ?: Waiting
     }
 }
+
+enum class ReadyState(val key: String, val label: String) {
+    Asking("asking", "Are you ready?"),
+    Ready("ready", "You're ready"),
+    NotReady("notready", "You're not ready"),
+    Waiting("waiting", "Waiting for the party"),
+    Done("done", "Finished");
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.key == key } ?: Waiting
+    }
+}
+
+data class ReadyCheckStatus(val state: ReadyState, val expires: Long, val actions: Boolean, val count: Int, val names: List<String>)
 
 data class QueueCount(val role: String, val found: Int, val needed: Int)
 
