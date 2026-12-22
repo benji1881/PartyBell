@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,8 +37,8 @@ private val licences = listOf(
 @Composable
 fun LicencesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var reading by remember { mutableStateOf<Licence?>(null) }
-    val open = reading
+    var reading by rememberSaveable { mutableStateOf<Int?>(null) }
+    val open = reading?.let(licences::getOrNull)
 
     BackHandler { if (reading != null) reading = null else onBack() }
 
@@ -56,7 +57,7 @@ fun LicencesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Card { Text(text, color = AppColors.text, fontSize = 12.sp) }
             } else {
                 ScreenHeader("Open source licences", onBack)
-                licences.forEach { licence ->
+                licences.forEachIndexed { index, licence ->
                     Card {
                         Column {
                             Text(licence.name, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -64,7 +65,7 @@ fun LicencesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         }
                         Divider()
                         if (licence.url.isEmpty()) {
-                            NavRow("Read licence", "") { reading = licence }
+                            NavRow("Read licence", "") { reading = index }
                         } else {
                             NavRow("Read terms", "") { context.startActivity(Intent(Intent.ACTION_VIEW, licence.url.toUri())) }
                         }

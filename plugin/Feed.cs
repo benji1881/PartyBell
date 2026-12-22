@@ -110,8 +110,7 @@ internal sealed class Feed
         lock (gate)
         {
             // A phone that reconnects leaves its old connection behind when the network drops without a goodbye.
-            foreach (var old in clients.Keys.Where(c => c.Phone == client.Phone).ToList())
-                old.Drop();
+            Drop(client.Phone);
             client.Send(party);
             client.Send(friends);
             client.Send(company);
@@ -124,6 +123,15 @@ internal sealed class Feed
                 client.Send(json);
             client.Send(Messages.History(All(since), false));
             clients[client] = since;
+        }
+    }
+
+    public void Drop(PairedPhone phone)
+    {
+        lock (gate)
+        {
+            foreach (var client in clients.Keys.Where(c => c.Phone == phone))
+                client.Drop();
         }
     }
 

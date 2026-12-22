@@ -69,7 +69,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -399,6 +402,12 @@ private fun ListingCard(listing: Listing, seconds: Int, matcher: WordMatcher, on
         objective != null -> objective.copy(alpha = 0.5f)
         else -> AppColors.line
     }
+    val actions = listOfNotNull(
+        MenuItem("Send tell", Icons.AutoMirrored.Filled.Send, onTell).takeIf { !listing.own },
+        MenuItem("Join party", Icons.Filled.Add, onJoin).takeIf { !listing.own && !listing.locked },
+        MenuItem("Open in Party Finder", Icons.Filled.Search, onOpen),
+        MenuItem("Share listing", Icons.Filled.Share) { share(context, shareText(listing, seconds)) },
+    )
     Box {
         Column(
             Modifier
@@ -411,6 +420,14 @@ private fun ListingCard(listing: Listing, seconds: Int, matcher: WordMatcher, on
                 .background(AppColors.card)
                 .drawBehind { objective?.let { drawRect(it, size = Size(STRIPE.toPx(), size.height)) } }
                 .border(1.dp, border, shape)
+                .semantics(mergeDescendants = true) {
+                    customActions = actions.map { action ->
+                        CustomAccessibilityAction(action.label) {
+                            action.onClick()
+                            true
+                        }
+                    }
+                }
                 .pointerInput(listing.id) {
                     detectTapGestures(
                         onDoubleTap = { onOpen() },
@@ -512,12 +529,7 @@ private fun ListingCard(listing: Listing, seconds: Int, matcher: WordMatcher, on
         SpringMenu(
             expanded = menu,
             onDismiss = { menu = false },
-            items = listOfNotNull(
-                MenuItem("Send tell", Icons.AutoMirrored.Filled.Send, onTell).takeIf { !listing.own },
-                MenuItem("Join party", Icons.Filled.Add, onJoin).takeIf { !listing.own && !listing.locked },
-                MenuItem("Open in Party Finder", Icons.Filled.Search, onOpen),
-                MenuItem("Share listing", Icons.Filled.Share) { share(context, shareText(listing, seconds)) },
-            ),
+            items = actions,
         )
     }
 }

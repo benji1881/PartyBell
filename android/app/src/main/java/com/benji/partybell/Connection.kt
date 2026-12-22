@@ -67,6 +67,8 @@ class Connection(private val context: Context, private val settings: AppSettings
     private var hostIndex = 0
     private var round = 0
     private var failingSince = 0L
+    private var refused: Status? = null
+    private var refusedThisRound = false
     private var running = false
     private var listening = false
     private var secret: ByteArray? = null
@@ -115,9 +117,11 @@ class Connection(private val context: Context, private val settings: AppSettings
         discovering = false
         round = 0
         failingSince = 0L
+        refused = null
+        refusedThisRound = false
         PartyState.setLink(Link.Ok)
         notifier.found()
-        PartyState.disconnected()
+        disconnected()
         PartyState.setStatus(Status.Off)
     }
 
@@ -148,20 +152,33 @@ class Connection(private val context: Context, private val settings: AppSettings
         socket = client.newWebSocket(Request.Builder().url(url).build(), Listener(host, settings.phoneId, secret))
     }
 
+    private fun disconnected() {
+        val sending = PartyState.outbox.value.filter { it.state == SendState.Sending }.map { it.id }
+        PartyState.disconnected()
+        PartyState.outbox.value.filter { it.id in sending }.forEach(notifier::unsent)
+    }
+
     private fun retry(ws: WebSocket, status: Status, opened: Boolean, farewell: Boolean) {
         if (ws !== socket || !running) return
         socket = null
         if (opened && !farewell) handler.postDelayed(lost, LOST_DELAY_MS)
-        PartyState.disconnected()
+        disconnected()
+        if (status == Status.UpdateApp && PartyState.status.value != status) Updater.check(context, force = true)
+        if (status in waiting) {
+            refused = status
+            refusedThisRound = true
+        }
         if (!opened) {
             hostIndex++
             if (hostIndex % targets.size.coerceAtLeast(1) == 0) {
                 round++
+                if (!refusedThisRound) refused = null
+                refusedThisRound = false
                 if (reachable()) discover()
             }
         }
         // A goodbye means the game or plugin was closed on purpose, so it is unlikely to be back within the quick retries.
-        schedule(status, quick = !farewell)
+        schedule(refused ?: status, quick = !farewell)
     }
 
     // Every address failed, so the PC's LAN address may have changed since pairing.
@@ -222,6 +239,8 @@ class Connection(private val context: Context, private val settings: AppSettings
         private var sealer: Sealer? = null
         private var closeStatus: Status? = null
         private var opened = false
+        private var profile: Profile? = null
+        private var bis = Bis()
         @Volatile private var farewell = false
 
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -265,8 +284,14 @@ class Connection(private val context: Context, private val settings: AppSettings
             }
             // Read from disk here rather than on the main thread.
             val missingIcons = when (message) {
-                is CharacterUpdate -> message.profile?.let { icons(it, PartyState.bis.value) }
-                is BisUpdate -> PartyState.character.value?.let { icons(it, message.bis) }
+                is CharacterUpdate -> {
+                    profile = message.profile
+                    profile?.let { icons(it, bis) }
+                }
+                is BisUpdate -> {
+                    bis = message.bis
+                    profile?.let { icons(it, bis) }
+                }
                 else -> null
             }
             if (message == Bye) farewell = true
@@ -283,6 +308,7 @@ class Connection(private val context: Context, private val settings: AppSettings
                         webSocket === socket && webSocket.send(sealer.seal(json.encodeToByteArray()).toByteString())
                     }
                     PartyState.setStatus(Status.Connected)
+                    refused = null
                     if (host == discovered) {
                         settings.remember(host)
                         discovered = null
@@ -295,6 +321,7 @@ class Connection(private val context: Context, private val settings: AppSettings
                     if (message is Live) notifier.notify(message.item)
                     if (message is History && message.reset) notifier.clearChat(message.all)
                     if (message is Answered) notifier.answered(message)
+                    if (message is Said && !message.ok) PartyState.outbox.value.firstOrNull { it.id == message.id }?.let(notifier::unsent)
                     if (message is DutyReply && message.action != DutyAction.LEAVE) notifier.dutied(message)
                     if (message is Dismiss) notifier.dismiss(message.kind)
                     if (message is PluginVersion) Updater.released(context, message.version)

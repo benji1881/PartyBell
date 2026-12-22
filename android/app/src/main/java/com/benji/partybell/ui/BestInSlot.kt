@@ -86,6 +86,7 @@ private fun pieceCount(left: Int) = if (left == 1) "1 piece" else "$left pieces"
 internal fun Bis.label() = when {
     set?.left() == 0 -> "Full BiS"
     set != null -> "${pieceCount(set.left())} from BiS"
+    failed -> "Couldn't load BiS"
     link != null -> "Loading BiS"
     else -> "Set your BiS"
 }

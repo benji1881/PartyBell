@@ -13,11 +13,14 @@ internal sealed unsafe class ListingWindow
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     private TaskCompletionSource<string?>? joining;
+    private ulong joinId;
     private bool joinPressed;
     private DateTime joinBy;
     private DateTime? centreBy;
 
-    public string? Open(ulong id)
+    public string? Open(ulong id) => joining != null ? Reason.Busy : Show(id);
+
+    private string? Show(ulong id)
     {
         if (GameState.FinderBlocked() is { } reason)
             return reason;
@@ -32,9 +35,10 @@ internal sealed unsafe class ListingWindow
     {
         if (joining != null)
             return Task.FromResult<string?>(Reason.Busy);
-        if (Open(id) is { } reason)
+        if (Show(id) is { } reason)
             return Task.FromResult<string?>(reason);
         joining = new TaskCompletionSource<string?>();
+        joinId = id;
         joinPressed = false;
         joinBy = DateTime.UtcNow + Timeout;
         return joining.Task;
@@ -63,15 +67,16 @@ internal sealed unsafe class ListingWindow
         }
         if (!joinPressed)
         {
+            var agent = AgentLookingForGroup.Instance();
             var detail = Addons.Ready(Detail);
             var button = detail == null ? null : detail->GetComponentButtonById(JoinButton);
-            if (button == null || !button->IsEnabled || Addons.Prompt(readyCheck: false) != null)
+            if (button == null || !button->IsEnabled || agent == null || agent->LastViewedListing.ListingId != joinId || Addons.AnyPrompt())
                 return;
             detail->FireCallbackInt(Yes);
             joinPressed = true;
             return;
         }
-        var confirm = Addons.Prompt(readyCheck: false);
+        var confirm = Addons.Prompt(AgentId.LookingForGroup);
         if (confirm != null)
         {
             confirm->FireCallbackInt(Yes);

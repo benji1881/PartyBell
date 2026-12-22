@@ -82,7 +82,7 @@ internal static class Messages
 
     public static string Recruiting(Outcome outcome) => Reply("recruiting", outcome);
 
-    public static string Bis(string? link, BisView? set) => Json(new { type = "bis", link, set });
+    public static string Bis(string? link, BisView? set, bool failed = false) => Json(new { type = "bis", link, set, failed });
 
     public static string BisLinked(Outcome outcome, IReadOnlyList<BisChoice> choices) => Reply("bislinked", outcome, new { choices });
 

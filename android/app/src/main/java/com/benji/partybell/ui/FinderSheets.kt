@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +103,7 @@ internal fun FilterSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = AppColors.background,
     ) {
-        Column(Modifier.padding(start = SheetPadding, end = SheetPadding, bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = SheetPadding, end = SheetPadding, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Filters", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f).semantics { heading() })
                 Text(
@@ -207,7 +209,7 @@ internal fun SubSheet(title: String, onDismiss: () -> Unit, content: @Composable
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = AppColors.background,
     ) {
-        Column(Modifier.padding(start = SheetPadding, end = SheetPadding, bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = SheetPadding, end = SheetPadding, bottom = 24.dp)) {
             SheetHeader(title, onDismiss)
             content()
         }
@@ -218,18 +220,23 @@ internal fun SubSheet(title: String, onDismiss: () -> Unit, content: @Composable
 internal fun SheetHeader(title: String, onDismiss: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
         Text(title, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, modifier = Modifier.weight(1f).semantics { heading() })
-        Text(
-            "Done",
-            color = AppColors.accent,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .clip(RoundedCornerShape(50))
-                .clickable(role = Role.Button, onClick = onDismiss)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        )
+        SheetAction("Done", onDismiss)
     }
+}
+
+@Composable
+private fun SheetAction(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        color = AppColors.accent,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
@@ -285,17 +292,15 @@ internal fun WordsEditor(words: List<String>, onWords: (List<String>) -> Unit, m
         }
         Spacer(Modifier.height(12.dp))
     }
-    PillField(
-        value = draft,
-        placeholder = "Add a word or phrase",
-        onChange = { draft = it },
-        modifier = modifier.fillMaxWidth(),
-        onDone = {
-            val word = draft.trim()
-            if (word.isNotEmpty() && words.none { it.equals(word, ignoreCase = true) }) onWords(words + word)
-            draft = ""
-        },
-    )
+    val add = {
+        val word = draft.trim()
+        if (word.isNotEmpty() && words.none { it.equals(word, ignoreCase = true) }) onWords(words + word)
+        draft = ""
+    }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PillField(draft, "Add a word or phrase", { draft = it }, Modifier.weight(1f), onDone = add)
+        if (draft.isNotBlank()) SheetAction("Add", add)
+    }
 }
 
 @Composable

@@ -97,7 +97,7 @@ object Protocol {
             "duty" -> DutyReply(json.optString("action"), json.optBoolean("ok"), json.optString("reason"), error(json))
             "recruit" -> RecruitUpdate(recruit(json))
             "recruiting" -> Recruiting(json.optBoolean("ok"), json.optString("reason"), error(json))
-            "bis" -> BisUpdate(Bis(json.optString("link").takeIf { !json.isNull("link") }, json.optJSONObject("set")?.let(::bis)))
+            "bis" -> BisUpdate(Bis(json.optString("link").takeIf { !json.isNull("link") }, json.optJSONObject("set")?.let(::bis), json.optBoolean("failed")))
             "bislinked" -> BisLinked(json.optBoolean("ok"), json.optString("reason"), error(json), objects(json, "choices").map { BisChoice(it.optString("name"), it.optString("link"), it.optDouble("gcd"), bisStats(it)) })
             "bye" -> Bye
             else -> item(json)?.let(::Live)

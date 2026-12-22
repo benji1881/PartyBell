@@ -124,18 +124,24 @@ class Notifier(private val context: Context, private val settings: AppSettings) 
         }
     }
 
-    fun replied(conversation: String, text: String) {
-        if (conversation in conversations) chat(conversation, null, text)
+    fun replied(conversation: String, item: OutgoingItem) =
+        chat(conversation, null, if (item.state == SendState.Failed) "${item.text} (not sent: ${item.reason})" else item.text)
+
+    fun unsent(item: OutgoingItem) {
+        conversations.keys.firstOrNull { it.equals(item.conversation, ignoreCase = true) }?.let { replied(it, item) }
     }
 
     fun answering(ready: Boolean) = readyStatus(if (ready) "Sending ready…" else "Sending not ready…")
 
-    fun answered(answer: Answered) = readyStatus(
-        when {
-            answer.ok -> if (answer.ready) "You're ready" else "You're not ready"
-            else -> couldNotAnswer(answer.problem(Reasons::readyCheck))
-        }
-    )
+    fun answered(answer: Answered) {
+        if (answer.ok && manager.activeNotifications.none { it.tag == null && it.id == READY_ID }) return
+        readyStatus(
+            when {
+                answer.ok -> if (answer.ready) "You're ready" else "You're not ready"
+                else -> couldNotAnswer(answer.problem(Reasons::readyCheck))
+            }
+        )
+    }
 
     fun dutying(action: String) = queueStatus(if (action == DutyAction.COMMENCE) "Commencing…" else "Withdrawing…")
 

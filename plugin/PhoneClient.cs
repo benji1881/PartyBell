@@ -195,8 +195,18 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
     }
 
     // Game files are read on the framework thread, like the rest of the game data.
-    private static Task<string> ItemIcons(ItemIconRequest request) =>
-        Services.Framework.RunOnFrameworkThread(() => Messages.ItemIcons(JobIcons.Items(request.Ids)));
+    private static async Task<string> ItemIcons(ItemIconRequest request)
+    {
+        try
+        {
+            return await Services.Framework.RunOnFrameworkThread(() => Messages.ItemIcons(JobIcons.Items(request.Ids)));
+        }
+        catch (Exception e)
+        {
+            Services.Log.Error(e, "Could not read item icons.");
+            return Messages.ItemIcons(JobIcons.Items([]));
+        }
+    }
 
     private static bool IsDisconnect(Exception e) => e is WebSocketException or IOException or OperationCanceledException or ObjectDisposedException;
 }

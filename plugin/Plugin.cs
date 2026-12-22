@@ -85,6 +85,7 @@ public sealed class Plugin : IDalamudPlugin
             zonedAt = now;
             if (tracker.Reset())
                 feed.SetParty(Messages.Party(PartySnapshot.Empty));
+            feed.SetFriends(Messages.Friends(null));
             feed.SetCompany(Messages.Company(false));
             SetCharacter(null);
             feed.SetBis(Messages.Bis(null, null));

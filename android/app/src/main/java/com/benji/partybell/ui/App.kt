@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.benji.partybell.AppSettings
 import com.benji.partybell.ChatChannel
@@ -65,7 +65,15 @@ fun App(settings: AppSettings, request: String?, onRequestHandled: () -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val wide = isWide()
-    val tabletop = rememberTabletop()
+    val tabletop = rememberTabletop().takeIf { wide }
+    val screens = rememberSaveableStateHolder()
+    val pairings by AppSettings.pairings.collectAsStateWithLifecycle()
+    var seenPairings by rememberSaveable { mutableIntStateOf(pairings) }
+
+    LaunchedEffect(pairings) {
+        if (pairings > seenPairings) showSettings = false
+        seenPairings = pairings
+    }
 
     LaunchedEffect(request) {
         val conversation = request ?: return@LaunchedEffect
@@ -92,7 +100,11 @@ fun App(settings: AppSettings, request: String?, onRequestHandled: () -> Unit) {
                 val onSettings = { showSettings = true }
                 val current = open
                 val close = { open = null }
+                val onOpen = { conversation: String -> open = conversation }
                 val onTell = { name: String -> open = ChatChannel.tell(name) }
+                val chats = current != null || tab == Tab.Chats
+                val list = chats && (wide || current == null)
+                val detail = wide || !list
                 if (current != null) BackHandler(onBack = close) else if (tab != Tab.Finder) BackHandler { tab = Tab.Finder }
                 if (wide) {
                     NavRail(if (current != null) Tab.Chats else tab, onSelect = {
@@ -103,20 +115,27 @@ fun App(settings: AppSettings, request: String?, onRequestHandled: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     QueueBar(Modifier.padding(horizontal = 14.dp))
                     LinkBanner(Modifier.padding(horizontal = 14.dp))
-                    Box(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        when {
-                            wide && (current != null || tab == Tab.Chats) -> Row {
-                                Box(Modifier.weight(LIST_PANE)) { ChatsScreen(onSettings, onOpen = { open = it }, selected = current) }
-                                VerticalDivider(Modifier.padding(horizontal = 14.dp), color = AppColors.line)
-                                Box(Modifier.weight(1f - LIST_PANE)) {
-                                    if (current == null) Empty("Pick a chat", Modifier.fillMaxSize()) else Conversation(current, close, onTell)
+                    Row(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        if (list) {
+                            Box(Modifier.weight(LIST_PANE)) {
+                                screens.SaveableStateProvider(Tab.Chats.name) { ChatsScreen(onSettings, onOpen, selected = current, onDelete = { screens.removeState(chatKey(it)) }) }
+                            }
+                        }
+                        if (list && detail) VerticalDivider(Modifier.padding(horizontal = 14.dp), color = AppColors.line)
+                        if (detail) {
+                            Box(Modifier.weight(1f - LIST_PANE)) {
+                                when {
+                                    current != null -> screens.SaveableStateProvider(chatKey(current)) { Conversation(current, onOpen, close, onTell) }
+                                    chats -> Empty("Pick a chat", Modifier.fillMaxSize())
+                                    else -> screens.SaveableStateProvider(tab.name) {
+                                        when (tab) {
+                                            Tab.Finder -> FinderScreen(settings, onSettings, onTell, wide)
+                                            Tab.Friends -> FriendsScreen(onSettings, onMessage = { open = ChatChannel.tell(it.key) })
+                                            else -> CharacterScreen(settings, onSettings, wide, tabletop)
+                                        }
+                                    }
                                 }
                             }
-                            current != null -> Conversation(current, close, onTell)
-                            tab == Tab.Finder -> FinderScreen(settings, onSettings, onTell, wide)
-                            tab == Tab.Chats -> ChatsScreen(onSettings, onOpen = { open = it })
-                            tab == Tab.Friends -> FriendsScreen(onSettings, onMessage = { open = ChatChannel.tell(it.key) })
-                            else -> CharacterScreen(settings, onSettings, wide, tabletop)
                         }
                     }
                     if (current == null && !wide) BottomNav(tab, onSelect = { tab = it })
@@ -128,10 +147,14 @@ fun App(settings: AppSettings, request: String?, onRequestHandled: () -> Unit) {
 
 private const val LIST_PANE = 0.42f
 
+private fun chatKey(conversation: String) = "chat:" + if (ChatChannel.isParty(conversation)) ChatChannel.PARTY else conversation
+
 @Composable
-private fun Conversation(conversation: String, onBack: () -> Unit, onTell: (String) -> Unit) {
-    key(conversation) {
-        if (ChatChannel.isParty(conversation)) PartyScreen(conversation, onBack, onTell) else ConversationScreen(conversation, onBack)
+private fun Conversation(conversation: String, onOpen: (String) -> Unit, onBack: () -> Unit, onTell: (String) -> Unit) {
+    if (ChatChannel.isParty(conversation)) {
+        PartyScreen(conversation, onOpen, onBack, onTell)
+    } else {
+        key(conversation) { ConversationScreen(conversation, onBack) }
     }
 }
 
@@ -178,7 +201,7 @@ private fun LinkBanner(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PartyScreen(conversation: String, onBack: () -> Unit, onTell: (String) -> Unit) {
+private fun PartyScreen(conversation: String, onSelect: (String) -> Unit, onBack: () -> Unit, onTell: (String) -> Unit) {
     val party by PartyState.party.collectAsStateWithLifecycle()
     val feed by PartyState.feed.collectAsStateWithLifecycle()
     val outbox by PartyState.outbox.collectAsStateWithLifecycle()
@@ -187,15 +210,10 @@ private fun PartyScreen(conversation: String, onBack: () -> Unit, onTell: (Strin
     val context = LocalContext.current
 
     val hasAlliance = party.isAlliance || feed.any { it is ChatItem && it.channel == ChatChannel.ALLIANCE }
-    var tab by rememberSaveable { mutableStateOf(conversation) }
-    val channel = if (hasAlliance) tab else ChatChannel.PARTY
+    val channel = if (hasAlliance) conversation else ChatChannel.PARTY
     val items = remember(feed, outbox, channel) { feed.filter { shows(it, channel) } + outbox.filter { it.channel == channel } }
 
-    var opened by remember { mutableIntStateOf(0) }
-    LifecycleStartEffect(Unit) {
-        opened++
-        onStopOrDispose { }
-    }
+    val opened = rememberReturns()
     val newAfter = remember(channel, opened) {
         val seen = PartyState.viewedUpTo(channel)
         if (items.any { incoming(it, seen) }) seen else Long.MAX_VALUE
@@ -213,7 +231,7 @@ private fun PartyScreen(conversation: String, onBack: () -> Unit, onTell: (Strin
         PartyStrip(party)
         if (hasAlliance) {
             Spacer(Modifier.height(10.dp))
-            Tabs(channel, onSelect = { tab = it }) { other ->
+            Tabs(channel, onSelect) { other ->
                 if (other == channel) 0 else feed.count { it is ChatItem && it.channel == other && incoming(it, viewed[other] ?: 0L) }
             }
         }

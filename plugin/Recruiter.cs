@@ -33,6 +33,7 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
     private string dutyName = "";
     private Stage stage;
     private bool listOpened;
+    private bool finderOpened;
     private DateTime by;
     private bool open;
     private bool? shown;
@@ -79,11 +80,11 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
                 return;
             case Stage.Post:
                 var button = criteria == null ? null : criteria->RecruitMembersButton;
-                if (button != null && button->IsEnabled && Addons.Prompt(readyCheck: false) == null && Addons.Click(&criteria->AtkUnitBase, button))
+                if (button != null && button->IsEnabled && !Addons.AnyPrompt() && Addons.Click(&criteria->AtkUnitBase, button))
                     stage = Stage.Confirm;
                 return;
             case Stage.Confirm:
-                var confirm = Addons.Prompt(readyCheck: false);
+                var confirm = Addons.Prompt(AgentId.LookingForGroup);
                 if (confirm != null)
                     confirm->FireCallbackInt(Yes);
                 // Only a listing of our own proves it was posted; the window closes before the server answers.
@@ -112,7 +113,8 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
         if (reason != null)
             return Task.FromResult<string?>(reason);
         agent->SearchAreaTab = DataCenter;
-        if (Addons.Ready(Finder) == null)
+        finderOpened = Addons.Ready(Finder) == null;
+        if (finderOpened)
             agent->Show();
         request = recruit;
         dutyName = name!;
@@ -219,6 +221,18 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
     {
         var task = posting;
         posting = null;
+        if (task != null && reason != null)
+            Close();
         task?.TrySetResult(reason);
+    }
+
+    private void Close()
+    {
+        var criteria = Addons.Ready(Criteria);
+        if (criteria != null && stage != Stage.Finder)
+            criteria->Close(true);
+        var agent = AgentLookingForGroup.Instance();
+        if (finderOpened && agent != null)
+            agent->Hide();
     }
 }

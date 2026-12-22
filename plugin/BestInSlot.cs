@@ -29,6 +29,7 @@ internal sealed class BestInSlot(Configuration config)
 
     private readonly ConcurrentDictionary<string, GearSet> sets = new();
     private readonly ConcurrentDictionary<string, DateTime> loading = new();
+    private readonly ConcurrentDictionary<string, bool> failed = new();
     private readonly ConcurrentDictionary<string, GearSet> picks = new();
 
     public async Task<(string? Reason, IReadOnlyList<BisChoice> Choices)> Link(string link)
@@ -76,7 +77,7 @@ internal sealed class BestInSlot(Configuration config)
             return Messages.Bis(GearSets.Link(id), View(set));
         if (DateTime.UtcNow >= loading.GetValueOrDefault(id))
             _ = Load(id);
-        return Messages.Bis(GearSets.Link(id), null);
+        return Messages.Bis(GearSets.Link(id), null, failed.ContainsKey(id));
     }
 
     private async Task<GearSet?> Load(string id)
@@ -85,12 +86,16 @@ internal sealed class BestInSlot(Configuration config)
         try
         {
             if (await GearSets.Fetch(id) is { } set)
+            {
+                failed.TryRemove(id, out _);
                 return sets[id] = set;
+            }
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             Services.Log.Warning(e, "Could not read the best in slot set.");
         }
+        failed[id] = true;
         return null;
     }
 

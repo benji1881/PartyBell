@@ -116,7 +116,9 @@ internal sealed class MainWindow : Window
             if (ImGui.SmallButton($"Forget##{phone.Id}"))
             {
                 config.RemovePhone(phone);
-                server.Restart();
+                feed.Drop(phone);
+                if (config.Phones.Count == 0)
+                    server.Stop();
                 break;
             }
         }
@@ -130,11 +132,13 @@ internal sealed class MainWindow : Window
         addresses = Network.Addresses();
         if (addresses.Count == 0)
             return;
+        if (!server.Running)
+            server.Start();
+        if (!server.Running)
+            return;
         var phone = PairedPhone.Create();
         server.Pending = phone;
         pairing = new QrCode(PairingLink.Create(phone, addresses.Select(a => a.Address), config.Port));
-        if (!server.Running)
-            server.Start();
     }
 
     private void CancelPairing()

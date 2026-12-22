@@ -12,7 +12,7 @@ class ReplyReceiver : BroadcastReceiver() {
         val message = PartyState.clean(text)
         if (message.isEmpty()) return
         PartyState.send(ChatChannel.channelOf(conversation), message, ChatChannel.peerOf(conversation))
-        val failed = PartyState.outbox.value.lastOrNull()?.takeIf { it.state == SendState.Failed }
-        Notifier(context, AppSettings(context)).replied(conversation, if (failed == null) message else "$message (not sent: ${failed.reason})")
+        val sent = PartyState.outbox.value.lastOrNull() ?: return
+        Notifier(context, AppSettings(context)).replied(conversation, sent)
     }
 }

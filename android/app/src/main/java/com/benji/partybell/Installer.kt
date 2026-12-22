@@ -29,10 +29,13 @@ object Installer {
 
     private val stateFlow = MutableStateFlow(InstallState.IDLE)
     val state: StateFlow<InstallState> = stateFlow.asStateFlow()
+    private var foreground = false
+    private var confirmation: Intent? = null
 
     fun install(context: Context, url: String) {
         if (stateFlow.value == InstallState.DOWNLOADING) return
         val app = context.applicationContext
+        confirmation = null
         stateFlow.value = InstallState.DOWNLOADING
         client.newCall(Request.Builder().url(url).build()).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
@@ -46,6 +49,21 @@ object Installer {
         })
     }
 
+    fun confirm(context: Context, intent: Intent) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (foreground) context.startActivity(intent) else confirmation = intent
+    }
+
+    fun resumed(context: Context) {
+        foreground = true
+        confirmation?.let(context::startActivity)
+        confirmation = null
+    }
+
+    fun paused() {
+        foreground = false
+    }
+
     fun finished(failed: Boolean) {
         stateFlow.value = if (failed) InstallState.FAILED else InstallState.IDLE
     }
@@ -55,6 +73,8 @@ object Installer {
         val id = try {
             installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
         } catch (_: IOException) {
+            return false
+        } catch (_: RuntimeException) {
             return false
         }
         return try {

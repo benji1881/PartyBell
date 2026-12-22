@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -12,6 +13,7 @@ namespace PartyBell;
 internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender chat, ReadyCheck readyCheck, Inviter inviter, PartyFinder finder, DutyQueue queue, BestInSlot bis, GameErrors errors) : IDisposable
 {
     private const int MaxHandshakes = 8;
+    private const int MaxHandshakesPerAddress = 2;
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan KeepAliveTimeout = TimeSpan.FromSeconds(30);
@@ -19,7 +21,7 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
     private static readonly TimeSpan AcceptRetry = TimeSpan.FromMilliseconds(100);
     private static readonly string Version = typeof(PhoneServer).Assembly.GetName().Version?.ToString(3) ?? "";
 
-    private readonly SemaphoreSlim handshakes = new(MaxHandshakes);
+    private readonly Dictionary<IPAddress, int> handshakes = [];
     private readonly Beacon beacon = new(config);
     private TcpListener? listener;
     private CancellationTokenSource? cancel;
@@ -60,26 +62,51 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
             Stop();
     }
 
-    public void Dispose() => Stop();
+    public void Dispose() => Close().Wait();
 
-    public void Stop()
+    public void Stop() => _ = Close();
+
+    private Task Close()
     {
-        if (cancel != null)
-            Task.WhenAny(feed.Goodbye(), Task.Delay(GoodbyeTimeout)).Wait();
-        cancel?.Cancel();
+        var source = cancel;
         cancel = null;
         listener?.Stop();
         listener = null;
         beacon.Stop();
         Error = null;
+        return source == null
+            ? Task.CompletedTask
+            : Task.WhenAny(feed.Goodbye(), Task.Delay(GoodbyeTimeout)).ContinueWith(_ => source.Cancel(), TaskScheduler.Default);
     }
 
-    private void Paired(PairedPhone phone)
+    private bool Paired(PairedPhone phone)
     {
         if (Pending != phone)
-            return;
+            return false;
         Pending = null;
         config.AddPhone(phone);
+        return true;
+    }
+
+    private bool Enter(IPAddress remote)
+    {
+        lock (handshakes)
+        {
+            var own = handshakes.GetValueOrDefault(remote);
+            if (own >= MaxHandshakesPerAddress || handshakes.Values.Sum() >= MaxHandshakes)
+                return false;
+            handshakes[remote] = own + 1;
+            return true;
+        }
+    }
+
+    private void Exit(IPAddress remote)
+    {
+        lock (handshakes)
+        {
+            if (--handshakes[remote] == 0)
+                handshakes.Remove(remote);
+        }
     }
 
     private async Task AcceptLoop(TcpListener server, CancellationToken token)
@@ -97,7 +124,7 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
                 await Task.Delay(AcceptRetry, CancellationToken.None);
                 continue;
             }
-            catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException)
+            catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException or InvalidOperationException)
             {
                 return;
             }
@@ -114,7 +141,7 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
                 return;
             var stream = tcp.GetStream();
             using var socket = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true, KeepAliveInterval = KeepAlive, KeepAliveTimeout = KeepAliveTimeout });
-            if (!handshakes.Wait(0))
+            if (!Enter(remote))
                 return;
             var pending = Pending;
             IReadOnlyList<PairedPhone> phones = pending == null ? config.Phones : [.. config.Phones, pending];
@@ -129,22 +156,24 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
             }
             finally
             {
-                handshakes.Release();
+                Exit(remote);
             }
             if (session == null)
                 return;
             var phone = session.Phone;
-            if (phone == pending)
-                _ = Services.Framework.RunOnFrameworkThread(() => Paired(phone));
+            if (phone == pending && !await Services.Framework.RunOnFrameworkThread(() => Paired(phone)))
+                return;
+            if (!config.Phones.Contains(phone))
+                return;
 
             using var sealer = new Sealer(session);
             var client = new PhoneClient(phone, socket, sealer, chat, readyCheck, inviter, finder, queue, bis, errors);
-            feed.Join(client, phone.PairedAt);
-            client.Send(Messages.Plugin(Version));
-            if (session.Icons != JobIcons.Version)
-                client.Send(JobIcons.Message);
             try
             {
+                feed.Join(client, phone.PairedAt);
+                client.Send(Messages.Plugin(Version));
+                if (session.Icons != JobIcons.Version)
+                    client.Send(JobIcons.Message);
                 await client.Run(token);
             }
             finally

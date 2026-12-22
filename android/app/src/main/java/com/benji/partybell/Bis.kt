@@ -27,7 +27,7 @@ data class BisSet(
     fun slot(slot: Int) = slots.firstOrNull { it.slot == slot }
 }
 
-data class Bis(val link: String? = null, val set: BisSet? = null) {
+data class Bis(val link: String? = null, val set: BisSet? = null, val failed: Boolean = false) {
     val site: String
         get() = if (link?.contains(XIVGEAR) == true) XIVGEAR else ETRO
 }

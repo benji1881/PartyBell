@@ -85,4 +85,4 @@ jobs:
       - name: Release
         run: |
           git log "$PREVIOUS..HEAD" --no-merges --format="- %s" -- plugin android > notes.md
-          gh release create "v$VERSION" "PartyBell-$VERSION.zip" "PartyBell-$VERSION.apk" repo.json --title "PartyBell $VERSION" --notes-file notes.md
+          gh release create --target "$GITHUB_SHA" "v$VERSION" "PartyBell-$VERSION.zip" "PartyBell-$VERSION.apk" repo.json --title "PartyBell $VERSION" --notes-file notes.md

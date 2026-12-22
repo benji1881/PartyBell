@@ -66,7 +66,19 @@ fun unreadIn(messages: List<ChatItem>, conversation: String, viewed: Map<String,
 }
 
 @Composable
-fun ChatsScreen(onSettings: () -> Unit, onOpen: (String) -> Unit, selected: String? = null) {
+internal fun rememberReturns(): Int {
+    var returns by remember { mutableIntStateOf(0) }
+    var left by remember { mutableStateOf(false) }
+    LifecycleStartEffect(Unit) {
+        if (left) returns++
+        left = false
+        onStopOrDispose { left = true }
+    }
+    return returns
+}
+
+@Composable
+fun ChatsScreen(onSettings: () -> Unit, onOpen: (String) -> Unit, selected: String? = null, onDelete: (String) -> Unit = {}) {
     val feed by PartyState.feed.collectAsStateWithLifecycle()
     val messages by PartyState.messages.collectAsStateWithLifecycle()
     val outbox by PartyState.outbox.collectAsStateWithLifecycle()
@@ -143,6 +155,7 @@ fun ChatsScreen(onSettings: () -> Unit, onOpen: (String) -> Unit, selected: Stri
             val latest = (messages.filter { it.conversation == conversation } + outbox.filter { it.conversation == conversation })
                 .maxOfOrNull { it.time } ?: 0L
             ChatPrefs.clear(conversation, latest)
+            onDelete(conversation)
         }, onDismiss = { deleting = null })
     }
 }
@@ -378,11 +391,7 @@ fun ConversationScreen(conversation: String, onBack: () -> Unit) {
     }
     val friend = friends.list.firstOrNull { it.key.equals(peer, ignoreCase = true) }
 
-    var opened by remember { mutableIntStateOf(0) }
-    LifecycleStartEffect(Unit) {
-        opened++
-        onStopOrDispose { }
-    }
+    val opened = rememberReturns()
     val newAfter = remember(opened) {
         val seen = max(PartyState.viewedUpTo(conversation), after)
         if (items.any { incoming(it, seen) }) seen else Long.MAX_VALUE

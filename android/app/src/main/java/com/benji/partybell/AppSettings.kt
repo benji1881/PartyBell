@@ -2,6 +2,9 @@ package com.benji.partybell
 
 import android.content.Context
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 enum class NotifyKind(val key: String, val label: String, val default: Boolean) {
     Full("notify_full", "Party full", true),
@@ -18,8 +21,10 @@ enum class NotifyKind(val key: String, val label: String, val default: Boolean) 
 }
 
 class AppSettings(context: Context) {
-    private companion object {
-        const val GIL = "1"
+    companion object {
+        private const val GIL = "1"
+        private val pairingsFlow = MutableStateFlow(0)
+        val pairings: StateFlow<Int> = pairingsFlow.asStateFlow()
     }
 
     private val prefs = context.getSharedPreferences("partybell", Context.MODE_PRIVATE)
@@ -91,12 +96,15 @@ class AppSettings(context: Context) {
     val shouldConnect: Boolean
         get() = enabled && isPaired
 
-    fun pair(pairing: Pairing) = prefs.edit {
-        putString("hosts", pairing.hosts.joinToString(","))
-        putInt("port", pairing.port)
-        putString("phone_id", pairing.id)
-        putString("key", Vault.seal(pairing.key))
-        putBoolean("enabled", true)
+    fun pair(pairing: Pairing) {
+        prefs.edit {
+            putString("hosts", pairing.hosts.joinToString(","))
+            putInt("port", pairing.port)
+            putString("phone_id", pairing.id)
+            putString("key", Vault.seal(pairing.key))
+            putBoolean("enabled", true)
+        }
+        pairingsFlow.value++
     }
 
     // Discovery only finds home-network addresses, so the found one replaces the stale LAN ones and the tunnel address, which doesn't change, stays.

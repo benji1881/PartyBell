@@ -45,8 +45,9 @@ internal static class RecruitDuties
 
     private static bool Unlocked(ContentFinderCondition duty) =>
         !duty.Name.IsEmpty
-        && (duty.ContentLinkType != InstanceLink
-            || (duty.Content.TryGetValue<InstanceContent>(out var content) && Services.UnlockState.IsInstanceContentUnlocked(content)));
+        && (duty.ContentLinkType == InstanceLink
+            ? duty.Content.TryGetValue<InstanceContent>(out var content) && Services.UnlockState.IsInstanceContentUnlocked(content)
+            : !duty.Content.TryGetValue<PublicContent>(out var open) || Services.UnlockState.IsPublicContentUnlocked(open));
 
     private static byte CategoryOf(ContentFinderCondition duty) =>
         duty.HighEndDuty || duty.ContentType.RowId == UltimateType

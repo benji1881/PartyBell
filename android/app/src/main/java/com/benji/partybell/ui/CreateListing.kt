@@ -142,10 +142,10 @@ internal fun CreateListing(available: Boolean, onClose: () -> Unit) {
                     PickRow("Loot", label(RecruitOptions.loots, form.loot)) { picker = Picker.LOOT }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NumberField(form.itemLevel.takeIf { it > 0 }, "Min item level", RecruitOptions.MAX_ITEM_LEVEL, Modifier.weight(1f)) {
+                        NumberField(form.itemLevel.takeIf { it > 0 }, "Min item level", "Any", RecruitOptions.MAX_ITEM_LEVEL, Modifier.weight(1f)) {
                             form = form.copy(itemLevel = it ?: 0)
                         }
-                        NumberField(form.password, "Password", RecruitOptions.MAX_PASSWORD, Modifier.weight(1f)) {
+                        NumberField(form.password, "Password", "None", RecruitOptions.MAX_PASSWORD, Modifier.weight(1f)) {
                             form = form.copy(password = it)
                         }
                     }
@@ -301,14 +301,17 @@ private fun OptionRow(label: String, active: Boolean, onClick: () -> Unit) {
 
 
 @Composable
-private fun NumberField(value: Int?, placeholder: String, max: Int, modifier: Modifier, onChange: (Int?) -> Unit) {
-    PillField(
-        value?.toString().orEmpty(),
-        placeholder,
-        { text -> text.filter(Char::isDigit).take(max.toString().length).toIntOrNull()?.coerceAtMost(max).let(onChange) },
-        modifier,
-        keyboard = KeyboardType.Number,
-    )
+private fun NumberField(value: Int?, label: String, placeholder: String, max: Int, modifier: Modifier, onChange: (Int?) -> Unit) {
+    Column(modifier) {
+        Text(label, color = AppColors.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+        PillField(
+            value?.toString().orEmpty(),
+            placeholder,
+            { text -> text.filter(Char::isDigit).take(max.toString().length).toIntOrNull()?.coerceAtMost(max).let(onChange) },
+            Modifier.fillMaxWidth(),
+            keyboard = KeyboardType.Number,
+        )
+    }
 }
 
 @Composable

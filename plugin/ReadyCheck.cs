@@ -130,7 +130,7 @@ internal sealed unsafe class ReadyCheck : IDisposable
             return Reason.NoReadyCheck;
         if (OwnStatus() != ReadyCheckStatus.AwaitingResponse)
             return Reason.Answered;
-        var prompt = Addons.Prompt(readyCheck: true);
+        var prompt = Addons.Prompt(AgentId.ReadyCheck);
         if (prompt == null)
             return Reason.NoPrompt;
 

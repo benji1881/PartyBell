@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         JobIcons.load(this)
         ChatPrefs.load(this)
         TellHistory.load(this)
-        request.value = intent.getStringExtra(Notifier.EXTRA_OPEN)
+        if (savedInstanceState == null) request.value = intent.getStringExtra(Notifier.EXTRA_OPEN)
         val settings = AppSettings(this)
 
         setContent {
@@ -40,6 +40,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Updater.check(this)
         PartyService.nudgeIfEnabled(this)
+        Installer.resumed(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Installer.paused()
     }
 
     override fun onNewIntent(intent: Intent) {

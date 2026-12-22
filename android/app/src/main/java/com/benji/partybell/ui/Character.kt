@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -515,7 +516,7 @@ private fun CurrencySheet(currencies: List<Currency>, picked: List<Long>, onPick
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = enabled, role = Role.Checkbox) { onPick(if (on) picked - currency.id else picked + currency.id) }
+                            .toggleable(value = on, enabled = enabled, role = Role.Checkbox) { onPick(if (it) picked + currency.id else picked - currency.id) }
                             .padding(vertical = 4.dp),
                     ) {
                         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {

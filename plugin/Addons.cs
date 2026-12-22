@@ -15,23 +15,33 @@ internal static unsafe class Addons
         return addon != null && addon->IsReady && addon->IsVisible ? addon : null;
     }
 
-    // The open yes or no window that belongs to the ready check, or the first one that doesn't.
-    public static AtkUnitBase* Prompt(bool readyCheck)
+    // The open yes or no window that the given part of the game asked for.
+    public static AtkUnitBase* Prompt(AgentId owner)
     {
+        var agent = AgentModule.Instance()->GetAgentByInternalId(owner);
         for (var slot = 1; slot <= PromptSlots; slot++)
         {
             var addon = Ready(YesNo, slot);
-            if (addon != null && IsReadyCheck(addon) == readyCheck)
+            if (addon != null && Owner(addon) == agent)
                 return addon;
         }
         return null;
     }
 
-    private static bool IsReadyCheck(AtkUnitBase* addon)
+    public static bool AnyPrompt()
     {
-        var agent = AgentModule.Instance()->GetAgentByInternalId(AgentId.ReadyCheck);
+        for (var slot = 1; slot <= PromptSlots; slot++)
+        {
+            if (Ready(YesNo, slot) != null)
+                return true;
+        }
+        return false;
+    }
+
+    private static AgentInterface* Owner(AtkUnitBase* addon)
+    {
         var id = addon->ParentId == 0 ? addon->Id : addon->ParentId;
-        return RaptureAtkModule.Instance()->AddonCallbackMapping.TryGetValuePointer(id, out var entry) && entry->AgentInterface == agent;
+        return RaptureAtkModule.Instance()->AddonCallbackMapping.TryGetValuePointer(id, out var entry) ? entry->AgentInterface : null;
     }
 
     public static void Centre(AtkUnitBase* addon)

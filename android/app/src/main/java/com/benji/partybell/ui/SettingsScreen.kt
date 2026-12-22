@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,14 +62,15 @@ private val notifyGroups = listOf(
 @Composable
 fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var paired by remember { mutableStateOf(settings.isPaired) }
-    var enabled by remember { mutableStateOf(settings.enabled) }
+    val pairings by AppSettings.pairings.collectAsStateWithLifecycle()
+    val paired = remember(pairings) { settings.isPaired }
+    var enabled by remember(pairings) { mutableStateOf(settings.enabled) }
     var scanError by remember { mutableStateOf<String?>(null) }
     var batteryFree by remember { mutableStateOf(true) }
     val update by Updater.update.collectAsStateWithLifecycle()
     val install by Installer.state.collectAsStateWithLifecycle()
     val status by PartyState.status.collectAsStateWithLifecycle()
-    var showLicences by remember { mutableStateOf(false) }
+    var showLicences by rememberSaveable { mutableStateOf(false) }
 
     if (showLicences) {
         LicencesScreen(onBack = { showLicences = false }, modifier = modifier)
@@ -86,10 +88,7 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
             when (result) {
                 is ScanResult.Paired -> {
                     settings.pair(result.pairing)
-                    paired = true
-                    enabled = true
                     PartyService.start(context)
-                    onBack()
                 }
                 ScanResult.NotPartyBell -> scanError = "That isn't a PartyBell pairing code."
                 ScanResult.Failed -> scanError = "Couldn't open the scanner."
