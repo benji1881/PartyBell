@@ -89,7 +89,7 @@ private fun ThreeColumns(character: Profile?, bis: Bis, picked: List<Long>, ring
             CurrencyCard(character, picked, Modifier.weight(1f), onPick, fill = true)
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(MIDDLE).fillMaxHeight()) {
-            Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
+            CharacterCard { ProfileBlock(character, Modifier.fillMaxWidth()) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier.weight(1f)) }
             }
@@ -125,7 +125,7 @@ private fun TwoColumns(character: Profile?, bis: Bis, picked: List<Long>, ring: 
                 CurrencyCard(character, picked, Modifier.weight(1f), onPick, fill = true)
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
-                Card { ProfileBlock(character, Modifier.fillMaxWidth()) }
+                CharacterCard { ProfileBlock(character, Modifier.fillMaxWidth()) }
                 Card(if (set == null) Modifier.weight(1f) else Modifier) {
                     Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
                         GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null })

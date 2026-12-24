@@ -10,6 +10,14 @@ data class MeldChip(val now: BisMeld?, val bis: BisMeld?) {
 
 data class MeldCount(val meld: BisMeld, val count: Int)
 
+// A gear piece that still has materia to meld: one socket per materia of the best in slot set, the melded ones first.
+data class MeldPiece(val slot: Int, val name: String, val icon: Long, val melded: List<BisMeld>, val left: List<BisMeld>) {
+    val sockets: Int
+        get() = melded.size + left.size
+
+    fun finished() = copy(melded = melded + left, left = emptyList())
+}
+
 fun BisSlot.chips(): List<MeldChip> {
     val extra = now.toMutableList()
     val missing = mutableListOf<BisMeld>()
@@ -19,7 +27,12 @@ fun BisSlot.chips(): List<MeldChip> {
     return chips
 }
 
-fun BisSet.toMeld(): List<MeldCount> = counted(slots.flatMap { slot -> if (slot.done) slot.changes().mapNotNull { it.bis } else slot.bis })
+fun BisSet.meldPieces(): List<MeldPiece> = slots.map { it.meldPiece() }.filter { it.left.isNotEmpty() }
+
+private fun BisSlot.meldPiece(): MeldPiece {
+    val chips = if (done) chips() else bis.map { MeldChip(null, it) }
+    return MeldPiece(slot, name, icon, chips.filter { it.matches }.mapNotNull { it.bis }, chips.filter { !it.matches }.mapNotNull { it.bis })
+}
 
 fun BisSet.toUnmeld(): List<MeldCount> = counted(slots.filter { it.done }.flatMap { slot -> slot.changes().mapNotNull { it.now } })
 

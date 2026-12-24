@@ -91,6 +91,8 @@ internal static class Messages
 
     public static string Extracted(Outcome outcome, int count) => Reply("extracted", outcome, new { count });
 
+    public static string Melding(int slot) => Json(new { type = "melding", slot });
+
     public static string Melded(Outcome outcome, int count, int skipped) => Reply("melded", outcome, new { count, skipped });
 
     public static string BisLinked(Outcome outcome, IReadOnlyList<BisChoice> choices) => Reply("bislinked", outcome, new { choices });

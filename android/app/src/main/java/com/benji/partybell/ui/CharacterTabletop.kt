@@ -68,7 +68,7 @@ internal fun CharacterTabletop(
                 FocusedPiece(piece, info, bis.set?.slot(info.index), onClose = { onSlot(info.index) })
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ProfileBlock(character, Modifier.weight(1f))
+                    CharacterSwitcher(Modifier.weight(1f)) { ProfileBlock(character, Modifier.fillMaxWidth()) }
                     GearRings(character, TabletopRing, Modifier.weight(RINGS_SHARE), bis, onBis.takeIf { character != null })
                 }
             }

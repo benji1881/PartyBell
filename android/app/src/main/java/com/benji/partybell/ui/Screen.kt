@@ -29,7 +29,8 @@ internal fun ScreenHeader(title: String, onBack: () -> Unit) {
     }
 }
 
-internal val CardShape = RoundedCornerShape(18.dp)
+internal val CardRadius = 18.dp
+internal val CardShape = RoundedCornerShape(CardRadius)
 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

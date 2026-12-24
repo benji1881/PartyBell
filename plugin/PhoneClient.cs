@@ -171,7 +171,7 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
     private async Task<string> Melded()
     {
         var result = new MateriaResult();
-        var outcome = await Try(() => errors.Explain(() => materia.Meld(result)));
+        var outcome = await Try(() => errors.Explain(() => materia.Meld(result, slot => Send(Messages.Melding(slot)), () => Send(bis.Message()))));
         return Messages.Melded(outcome, result.Count, result.Skipped);
     }
 

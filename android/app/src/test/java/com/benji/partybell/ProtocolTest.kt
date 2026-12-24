@@ -96,4 +96,9 @@ class ProtocolTest {
         assertEquals("The materia to meld isn't in your inventory", text("""{"type":"melded","ok":false,"reason":"nothing","count":0,"skipped":4}"""))
         assertEquals("Nothing to meld into the gear you're wearing", text("""{"type":"melded","ok":false,"reason":"nothing","count":0,"skipped":0}"""))
     }
+
+    @Test
+    fun readsThePieceBeingMelded() {
+        assertEquals(Melding(7), Protocol.parse("""{"type":"melding","slot":7}"""))
+    }
 }

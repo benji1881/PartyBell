@@ -39,6 +39,7 @@ object PartyState {
     private val postedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val noticesFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val materiaBusyFlow = MutableStateFlow(false)
+    private val meldingFlow = MutableStateFlow<Int?>(null)
     private val invites = mutableMapOf<Long, Friend>()
     private val unanswered = AtomicInteger()
     private var nextId = 1L
@@ -69,6 +70,7 @@ object PartyState {
     val posted: SharedFlow<Unit> = postedFlow.asSharedFlow()
     val notices: SharedFlow<String> = noticesFlow.asSharedFlow()
     val materiaBusy: StateFlow<Boolean> = materiaBusyFlow.asStateFlow()
+    val melding: StateFlow<Int?> = meldingFlow.asStateFlow()
 
     var sender: ((json: String) -> Boolean)? = null
 
@@ -149,8 +151,10 @@ object PartyState {
                 materiaBusyFlow.value = false
                 noticesFlow.tryEmit(incoming.text)
             }
+            is Melding -> meldingFlow.value = incoming.slot
             is Melded -> {
                 materiaBusyFlow.value = false
+                meldingFlow.value = null
                 noticesFlow.tryEmit(incoming.text)
             }
             is BisLinked -> if (incoming.choices.isNotEmpty()) bisChoicesFlow.value = incoming.choices else noticesFlow.tryEmit(if (incoming.ok) "BiS saved" else incoming.problem(Reasons::bis))
@@ -287,6 +291,7 @@ object PartyState {
         recruitFlow.value = RecruitState()
         postingFlow.value = false
         materiaBusyFlow.value = false
+        meldingFlow.value = null
         friendsAskedAt = 0L
         friendsFlow.value = Friends()
         outboxFlow.value = outboxFlow.value.map {

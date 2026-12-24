@@ -155,7 +155,6 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
     var idle by remember { mutableStateOf(false) }
     var upgrades by rememberSaveable { mutableStateOf(false) }
     var linking by rememberSaveable { mutableStateOf(false) }
-    var switching by rememberSaveable { mutableStateOf(false) }
     val current = character
 
     LaunchedEffect(current == null, status) {
@@ -167,7 +166,7 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
     }
 
     val onBis = { if (bis.set != null) upgrades = true else linking = true }
-    CompositionLocalProvider(LocalSwitchCharacter provides { switching = true }) { Column(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalCharacterSettings provides settings) { Column(Modifier.fillMaxSize()) {
         Header("Character", onSettings) { StatusLine(status) }
         when {
             status != Status.Connected -> Empty(Reasons.NOT_CONNECTED, Modifier.weight(1f))
@@ -184,7 +183,6 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
             }
         }
     } }
-    if (switching) CharacterPicker(settings) { switching = false }
 
     if (picking && current != null) {
         CurrencySheet(current.currencies, picked, onPick = {
@@ -204,7 +202,7 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
 @Composable
 private fun HeroCard(character: Profile?, picked: List<Long>, onPick: () -> Unit) {
     val fade = animated(if (character != null) 1f else 0f, FADE_MS)
-    Card {
+    CharacterCard(inset = HeroTile + HeroGap * 2 + 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             HeroJob(character)
             Spacer(Modifier.width(14.dp))

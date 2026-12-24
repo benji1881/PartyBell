@@ -87,6 +87,8 @@ data class Melded(override val ok: Boolean, override val reason: String, overrid
         }
 }
 
+data class Melding(val slot: Int) : Incoming
+
 data object Bye : Incoming
 
 data class SavedTells(val tells: List<ChatItem>, val viewed: Map<String, Long>)
@@ -126,6 +128,7 @@ object Protocol {
             "bislinked" -> BisLinked(json.optBoolean("ok"), json.optString("reason"), error(json), objects(json, "choices").map { BisChoice(it.optString("name"), it.optString("link"), it.optDouble("gcd"), bisStats(it)) })
             "extracted" -> Extracted(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"))
             "melded" -> Melded(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"), json.optInt("skipped"))
+            "melding" -> Melding(json.optInt("slot"))
             "bye" -> Bye
             else -> item(json)?.let(::Live)
         }

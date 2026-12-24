@@ -73,7 +73,7 @@ internal sealed class Materia(Configuration config, BestInSlot bis)
     });
 
     // Melds the materia the best in slot set still wants into the pieces already worn, guaranteed slots only.
-    public Task<string?> Meld(MateriaResult result) => Run(async () =>
+    public Task<string?> Meld(MateriaResult result, Action<int> melding, Action attached) => Run(async () =>
     {
         var blocked = await Game(() => GameState.Busy() ? Reason.NotReady : !MeldWindow.Unlocked ? Reason.Locked : null);
         if (blocked != null)
@@ -97,9 +97,11 @@ internal sealed class Materia(Configuration config, BestInSlot bis)
             await Task.Delay(Pause);
             while (await Game(Next) is { } meld)
             {
+                melding(meld.Slot);
                 if (!await Attach(meld))
                     return result.Count > 0 ? null : Reason.Failed;
                 result.Count++;
+                await Game(attached);
             }
             return null;
         }
