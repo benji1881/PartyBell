@@ -10,6 +10,8 @@ object Reasons {
     // Used by the phone itself when a request couldn't be sent.
     const val OFFLINE = "offline"
 
+    const val NOTHING = "nothing"
+
     private const val DISABLED = "disabled"
     private const val NOT_READY = "not ready"
     private const val IN_DUTY = "in duty"
@@ -113,6 +115,27 @@ object Reasons {
         "too long" -> "That link is too long"
         OFFLINE -> NOT_CONNECTED
         else -> REQUEST_REFUSED
+    }
+
+    fun extract(code: String) = when (code) {
+        NOTHING -> "No gear is ready for extraction"
+        "bags full" -> "Your inventory is full"
+        else -> materia(code)
+    }
+
+    fun meld(code: String) = when (code) {
+        NOTHING -> "Nothing to meld into the gear you're wearing"
+        else -> materia(code)
+    }
+
+    private fun materia(code: String) = when (code) {
+        DISABLED -> "Melding and extracting materia from phones is off in the plugin"
+        NOT_READY -> "You can't do that in the game right now"
+        "locked" -> "You haven't unlocked that in the game"
+        "busy" -> "Already working on your materia"
+        "no window" -> "The game didn't open the window"
+        OFFLINE -> NOT_CONNECTED
+        else -> GAME_REFUSED
     }
 
     fun readyCheck(code: String) = when (code) {

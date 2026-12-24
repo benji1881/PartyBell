@@ -14,6 +14,7 @@ internal static unsafe class Gear
     private const int CountedSlots = 12;
     private const int ConditionScale = 300;
     private const int SpiritbondScale = 100;
+    public const int SpiritbondFull = 10000;
 
     public static int ItemLevel()
     {
@@ -25,6 +26,8 @@ internal static unsafe class Gear
         }
         return total / CountedSlots;
     }
+
+    public static int Bonded() => Equipped().Count(e => e.Slot.SpiritbondOrCollectability == SpiritbondFull);
 
     public static Dictionary<int, uint> Ids() => Equipped().ToDictionary(e => e.Index, e => e.Item.RowId);
 

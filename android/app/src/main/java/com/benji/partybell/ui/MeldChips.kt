@@ -104,7 +104,10 @@ internal fun StillToMeld(set: BisSet, modifier: Modifier = Modifier, tiles: Bool
     val unmeld = set.toUnmeld()
     if (meld.isEmpty() && unmeld.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(if (tiles) 8.dp else 6.dp), modifier = modifier) {
-        CardTitle(if (meld.isEmpty()) "Still to meld" else "Still to meld · ${meld.sumOf { it.count }}")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CardTitle(if (meld.isEmpty()) "Still to meld" else "Still to meld · ${meld.sumOf { it.count }}", Modifier.weight(1f))
+            if (meld.isNotEmpty()) MeldAllButton()
+        }
         meld.forEach { if (tiles) MeldTile(it, Modifier.weight(1f)) else MeldRow(it) }
         if (unmeld.isNotEmpty()) {
             Text("Unmeld · " + unmeld.joinToString(", ") { "${short(it.meld)} ×${it.count}" }, color = AppColors.muted, fontSize = 12.sp)

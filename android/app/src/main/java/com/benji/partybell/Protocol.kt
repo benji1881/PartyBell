@@ -68,6 +68,25 @@ data class BisUpdate(val bis: Bis) : Incoming
 
 data class BisLinked(override val ok: Boolean, override val reason: String, override val error: String, val choices: List<BisChoice>) : Reply
 
+data class Extracted(override val ok: Boolean, override val reason: String, override val error: String, val count: Int) : Reply {
+    val text: String
+        get() = when {
+            ok -> "Extracted $count materia"
+            count > 0 -> "Extracted $count materia. ${problem(Reasons::extract)}"
+            else -> problem(Reasons::extract)
+        }
+}
+
+data class Melded(override val ok: Boolean, override val reason: String, override val error: String, val count: Int, val skipped: Int) : Reply {
+    val text: String
+        get() = when {
+            !ok && reason == Reasons.NOTHING && skipped > 0 -> "The materia to meld isn't in your inventory"
+            !ok -> problem(Reasons::meld)
+            skipped > 0 -> "Melded $count materia, $skipped still to meld"
+            else -> "Melded $count materia"
+        }
+}
+
 data object Bye : Incoming
 
 data class SavedTells(val tells: List<ChatItem>, val viewed: Map<String, Long>)
@@ -75,7 +94,7 @@ data class SavedTells(val tells: List<ChatItem>, val viewed: Map<String, Long>)
 data class Challenge(val version: Int, val nonce: ByteArray, val ephemeral: ByteArray)
 
 object Protocol {
-    const val VERSION = 9
+    const val VERSION = 10
 
     fun parse(text: String): Incoming? = try {
         val json = JSONObject(text)
@@ -105,6 +124,8 @@ object Protocol {
             "recruiting" -> Recruiting(json.optBoolean("ok"), json.optString("reason"), error(json))
             "bis" -> BisUpdate(Bis(json.optString("link").takeIf { !json.isNull("link") }, json.optJSONObject("set")?.let(::bis), json.optBoolean("failed")))
             "bislinked" -> BisLinked(json.optBoolean("ok"), json.optString("reason"), error(json), objects(json, "choices").map { BisChoice(it.optString("name"), it.optString("link"), it.optDouble("gcd"), bisStats(it)) })
+            "extracted" -> Extracted(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"))
+            "melded" -> Melded(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"), json.optInt("skipped"))
             "bye" -> Bye
             else -> item(json)?.let(::Live)
         }
@@ -178,6 +199,14 @@ object Protocol {
 
     fun startReadyCheck(): String = JSONObject()
         .put("type", "readycheck")
+        .toString()
+
+    fun extract(): String = JSONObject()
+        .put("type", "extract")
+        .toString()
+
+    fun meld(): String = JSONObject()
+        .put("type", "meld")
         .toString()
 
     fun open(id: String): String = JSONObject()

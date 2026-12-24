@@ -32,4 +32,7 @@ internal static class Reason
     public const string Queued = "queued";
     public const string InParty = "in party";
     public const string Recruiting = "recruiting";
+    public const string Locked = "locked";
+    public const string BagsFull = "bags full";
+    public const string Nothing = "nothing";
 }

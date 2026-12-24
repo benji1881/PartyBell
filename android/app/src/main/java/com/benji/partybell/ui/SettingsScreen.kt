@@ -70,7 +70,9 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
     val update by Updater.update.collectAsStateWithLifecycle()
     val install by Installer.state.collectAsStateWithLifecycle()
     val status by PartyState.status.collectAsStateWithLifecycle()
+    val character by PartyState.character.collectAsStateWithLifecycle()
     var showLicences by rememberSaveable { mutableStateOf(false) }
+    var showCharacters by rememberSaveable { mutableStateOf(false) }
 
     if (showLicences) {
         LicencesScreen(onBack = { showLicences = false }, modifier = modifier)
@@ -81,6 +83,8 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
         batteryFree = ignoresBattery(context)
         onPauseOrDispose { }
     }
+
+    if (showCharacters) CharacterPicker(settings) { showCharacters = false }
 
     val scan = {
         scanError = null
@@ -135,6 +139,7 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
                             AppSwitch(checked = enabled, onCheckedChange = null)
                         }
                     },
+                    { row -> NavRow("Character", character?.name.orEmpty(), row, RowPadding) { showCharacters = true } },
                     { row -> NavRow("Pair a new PC", "", row, RowPadding, onClick = scan) },
                 ),
             )

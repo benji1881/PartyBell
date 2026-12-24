@@ -38,6 +38,7 @@ object PartyState {
     private val postingFlow = MutableStateFlow(false)
     private val postedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val noticesFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val materiaBusyFlow = MutableStateFlow(false)
     private val invites = mutableMapOf<Long, Friend>()
     private val unanswered = AtomicInteger()
     private var nextId = 1L
@@ -67,6 +68,7 @@ object PartyState {
     val posting: StateFlow<Boolean> = postingFlow.asStateFlow()
     val posted: SharedFlow<Unit> = postedFlow.asSharedFlow()
     val notices: SharedFlow<String> = noticesFlow.asSharedFlow()
+    val materiaBusy: StateFlow<Boolean> = materiaBusyFlow.asStateFlow()
 
     var sender: ((json: String) -> Boolean)? = null
 
@@ -143,6 +145,14 @@ object PartyState {
             // A closed recruitment window sends no duties; keep the last list so a picked duty still shows its name.
             is RecruitUpdate -> recruitFlow.value = incoming.state.let { if (!it.open && it.duties.isEmpty()) it.copy(duties = recruitFlow.value.duties) else it }
             is BisUpdate -> bisFlow.value = incoming.bis
+            is Extracted -> {
+                materiaBusyFlow.value = false
+                noticesFlow.tryEmit(incoming.text)
+            }
+            is Melded -> {
+                materiaBusyFlow.value = false
+                noticesFlow.tryEmit(incoming.text)
+            }
             is BisLinked -> if (incoming.choices.isNotEmpty()) bisChoicesFlow.value = incoming.choices else noticesFlow.tryEmit(if (incoming.ok) "BiS saved" else incoming.problem(Reasons::bis))
             is Recruiting -> {
                 postingFlow.value = false
@@ -222,6 +232,14 @@ object PartyState {
 
     fun startReadyCheck(): Boolean = request(Protocol.startReadyCheck())
 
+    fun extractMateria() {
+        if (request(Protocol.extract())) materiaBusyFlow.value = true
+    }
+
+    fun meldMateria() {
+        if (request(Protocol.meld())) materiaBusyFlow.value = true
+    }
+
     private fun readyRefused(problem: String) {
         readyRefusalsFlow.value++
         noticesFlow.tryEmit(problem)
@@ -268,6 +286,7 @@ object PartyState {
         bisFlow.value = Bis()
         recruitFlow.value = RecruitState()
         postingFlow.value = false
+        materiaBusyFlow.value = false
         friendsAskedAt = 0L
         friendsFlow.value = Friends()
         outboxFlow.value = outboxFlow.value.map {

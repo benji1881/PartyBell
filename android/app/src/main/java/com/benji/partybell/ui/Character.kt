@@ -34,6 +34,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,6 +155,7 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
     var idle by remember { mutableStateOf(false) }
     var upgrades by rememberSaveable { mutableStateOf(false) }
     var linking by rememberSaveable { mutableStateOf(false) }
+    var switching by rememberSaveable { mutableStateOf(false) }
     val current = character
 
     LaunchedEffect(current == null, status) {
@@ -165,7 +167,7 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
     }
 
     val onBis = { if (bis.set != null) upgrades = true else linking = true }
-    Column(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalSwitchCharacter provides { switching = true }) { Column(Modifier.fillMaxSize()) {
         Header("Character", onSettings) { StatusLine(status) }
         when {
             status != Status.Connected -> Empty(Reasons.NOT_CONNECTED, Modifier.weight(1f))
@@ -181,7 +183,8 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
                 GearCard(current, bis, onSlot = { slot = it }, onBis = onBis)
             }
         }
-    }
+    } }
+    if (switching) CharacterPicker(settings) { switching = false }
 
     if (picking && current != null) {
         CurrencySheet(current.currencies, picked, onPick = {
@@ -208,7 +211,7 @@ private fun HeroCard(character: Profile?, picked: List<Long>, onPick: () -> Unit
             Column(Modifier.weight(1f).alpha(fade)) {
                 if (character != null) {
                     LevelPill(character)
-                    Text(character.name, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    CharacterName(character.name)
                     Text(character.home(), color = AppColors.muted, fontSize = 13.sp)
                     character.toNext()?.let { Text(it, color = AppColors.muted, fontSize = 12.sp) }
                 }
@@ -453,13 +456,6 @@ private fun GearSheet(piece: GearPiece, info: SlotInfo, bis: BisSlot?, onDismiss
             }
             Divider(Modifier.padding(vertical = 16.dp))
             PieceMeters(piece)
-            if (piece.spiritbond >= FULL) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-                    Dot(AppColors.yellow)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Ready for materia extraction", color = AppColors.text, fontSize = 13.sp)
-                }
-            }
         }
     }
 }
@@ -477,6 +473,7 @@ internal fun PieceMeters(piece: GearPiece) {
     Meter("Condition", piece.condition, if (piece.needsRepair) AppColors.red else AppColors.accent)
     Spacer(Modifier.height(14.dp))
     Meter("Spiritbond", piece.spiritbond, AppColors.yellow)
+    if (piece.spiritbond >= FULL) ExtractRow(Modifier.padding(top = 6.dp))
 }
 
 @Composable

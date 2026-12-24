@@ -24,6 +24,10 @@ internal static class Network
     public static bool IsLocal(IPAddress remote, IPAddress local) =>
         InTunnelRange(remote) ? AssignedAddresses().Any(a => a.Tunnel && a.Address.Equals(local)) : IsHome(remote);
 
+    // The beacon can't see which adapter a probe arrived on, so a tunnel address counts while this PC has a tunnel.
+    public static bool IsNear(IPAddress remote) =>
+        InTunnelRange(remote) ? AssignedAddresses().Any(a => a.Tunnel) : IsHome(remote);
+
     public static bool IsHome(IPAddress address) =>
         address.GetAddressBytes() is [10, ..] or [127, ..] or [172, >= 16 and <= 31, ..] or [192, 168, ..] or [169, 254, ..];
 

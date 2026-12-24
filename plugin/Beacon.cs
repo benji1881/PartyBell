@@ -1,7 +1,9 @@
 using System;
+using System.Buffers.Text;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,11 +11,17 @@ using System.Threading.Tasks;
 namespace PartyBell;
 
 // Answers a paired phone on the home network that asks where this PC is, so it finds the PC after its address changes.
-// The answer holds nothing: the phone uses the address it came from and still has to pass the handshake. Keep in step with Discovery.kt.
+// The phone uses the address the answer came from and still has to pass the handshake. Keep in step with Discovery.kt.
 internal sealed class Beacon(Configuration config) : IDisposable
 {
     private static readonly byte[] Ask = "PartyBell?"u8.ToArray();
     private static readonly byte[] Here = "PartyBell!"u8.ToArray();
+    private static readonly byte[] Who = "PartyBell#"u8.ToArray();
+    private const int IdSize = 8;
+    private const int SaltSize = 8;
+
+    // The character this game client is logged in as, or empty.
+    public volatile string Character = "";
 
     private UdpClient? udp;
     private CancellationTokenSource? cancel;
@@ -53,6 +61,8 @@ internal sealed class Beacon(Configuration config) : IDisposable
                 var probe = await socket.ReceiveAsync(token);
                 if (Network.IsHome(probe.RemoteEndPoint.Address) && IsPaired(probe.Buffer))
                     await socket.SendAsync(Here, probe.RemoteEndPoint, token);
+                else if (Network.IsNear(probe.RemoteEndPoint.Address) && Introduce(probe.Buffer) is { } answer)
+                    await socket.SendAsync(answer, probe.RemoteEndPoint, token);
             }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
             {
@@ -63,6 +73,18 @@ internal sealed class Beacon(Configuration config) : IDisposable
                 // Windows reports an earlier answer that couldn't be delivered here. Keep listening.
             }
         }
+    }
+
+    // Tells a paired phone which character plays here, sealed so only that phone can read it.
+    private byte[]? Introduce(byte[] probe)
+    {
+        if (probe.Length != Who.Length + IdSize + SaltSize || !probe.AsSpan().StartsWith(Who))
+            return null;
+        var id = Encoding.ASCII.GetString(probe, Who.Length, IdSize);
+        var phone = config.Phones.FirstOrDefault(p => p.Id == id);
+        if (phone == null || !Base64Url.IsValid(phone.Secret, out var size) || size != PairedPhone.SecretSize)
+            return null;
+        return BeaconReply.Seal(Base64Url.DecodeFromChars(phone.Secret), probe, Character, RandomNumberGenerator.GetBytes(BeaconReply.NonceSize));
     }
 
     private bool IsPaired(byte[] probe)

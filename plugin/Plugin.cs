@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
@@ -13,6 +14,7 @@ public sealed class Plugin : IDalamudPlugin
     private static readonly TimeSpan ReadInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan ZoneGrace = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan FriendInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ShareInterval = TimeSpan.FromSeconds(5);
 
     private readonly Feed feed = new();
     private readonly PartyTracker tracker = new();
@@ -29,13 +31,14 @@ public sealed class Plugin : IDalamudPlugin
     private DateTime nextRead;
     private DateTime zonedAt;
     private DateTime nextFriends;
+    private DateTime nextShare;
     private bool loggedIn;
 
     public Plugin(IDalamudPluginInterface pluginInterface)
     {
         pluginInterface.Create<Services>();
         config = pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        config.Save();
+        config.Set(() => { });
 
         readyCheck = new ReadyCheck(feed, config, tracker);
         queue = new DutyQueue(feed, config);
@@ -43,7 +46,7 @@ public sealed class Plugin : IDalamudPlugin
         var errors = new GameErrors();
         var sender = new ChatSender(config, tracker, errors);
         bis = new BestInSlot(config);
-        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(config, tracker), finder, queue, bis, errors);
+        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(config, tracker), finder, queue, bis, new Materia(config, bis), errors);
         chat = new ChatRelay(config, feed, tracker, sender, errors);
         window = new MainWindow(config, server, feed);
         windows.AddWindow(window);
@@ -79,6 +82,14 @@ public sealed class Plugin : IDalamudPlugin
             return;
         nextRead = now + ReadInterval;
         finder.Update(now);
+        server.Character = Services.PlayerState.IsLoaded && Services.PlayerState.HomeWorld.ValueNullable is { } world
+            ? $"{Services.PlayerState.CharacterName}@{world.Name.ExtractText()}"
+            : "";
+        if (now >= nextShare)
+        {
+            nextShare = now + ShareInterval;
+            _ = Task.Run(Share);
+        }
 
         if (!Services.PlayerState.IsLoaded)
         {
@@ -129,6 +140,13 @@ public sealed class Plugin : IDalamudPlugin
         feed.SetParty(Messages.Party(tracker.Current!));
         foreach (var e in events)
             feed.Publish(Messages.Event(e));
+    }
+
+    // Picks up phones paired or forgotten in another game client on this PC.
+    private void Share()
+    {
+        if (config.Sync() || (!server.Running && config.Phones.Count > 0))
+            _ = Services.Framework.RunOnFrameworkThread(server.Restart);
     }
 
     private void SetCharacter(Character? character) => feed.SetCharacter(Messages.Character(character));

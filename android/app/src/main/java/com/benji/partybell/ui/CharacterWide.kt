@@ -157,7 +157,7 @@ internal fun ProfileBlock(character: Profile?, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(10.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alpha(fade)) {
                 LevelPill(character)
-                Text(character.name, fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CharacterName(character.name)
                 Text(character.home(), color = AppColors.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
                 character.toNext()?.let {
                     Bar((character.exp * FULL / character.expNeeded).toInt(), AppColors.accent, Modifier.padding(top = 10.dp).width(ExpBar))

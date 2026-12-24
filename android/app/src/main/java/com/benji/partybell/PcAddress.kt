@@ -19,6 +19,8 @@ object PcAddress : Dns {
         return listOf(InetAddress.getByAddress(bytes ?: throw UnknownHostException(hostname)))
     }
 
+    fun address(ip: String): InetAddress? = parse(ip)?.let(InetAddress::getByAddress)
+
     // Tailscale hands out addresses from 100.64.0.0/10.
     fun isTunnel(ip: String): Boolean {
         val bytes = parse(ip) ?: return false

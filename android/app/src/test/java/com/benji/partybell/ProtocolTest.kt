@@ -79,4 +79,21 @@ class ProtocolTest {
         assertEquals(3L, say.getLong("id"))
         assertEquals("A B@Odin", say.getString("to"))
     }
+
+    @Test
+    fun saysHowTheMateriaWorkWent() {
+        fun text(json: String) = when (val reply = Protocol.parse(json)) {
+            is Extracted -> reply.text
+            is Melded -> reply.text
+            else -> null
+        }
+
+        assertEquals("Extracted 3 materia", text("""{"type":"extracted","ok":true,"count":3}"""))
+        assertEquals("Extracted 1 materia. Your inventory is full", text("""{"type":"extracted","ok":false,"reason":"bags full","count":1}"""))
+        assertEquals("No gear is ready for extraction", text("""{"type":"extracted","ok":false,"reason":"nothing","count":0}"""))
+        assertEquals("Melded 5 materia, 2 still to meld", text("""{"type":"melded","ok":true,"count":5,"skipped":2}"""))
+        assertEquals("Melded 5 materia", text("""{"type":"melded","ok":true,"count":5,"skipped":0}"""))
+        assertEquals("The materia to meld isn't in your inventory", text("""{"type":"melded","ok":false,"reason":"nothing","count":0,"skipped":4}"""))
+        assertEquals("Nothing to meld into the gear you're wearing", text("""{"type":"melded","ok":false,"reason":"nothing","count":0,"skipped":0}"""))
+    }
 }

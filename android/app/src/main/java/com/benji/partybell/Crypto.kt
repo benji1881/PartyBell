@@ -19,11 +19,16 @@ class Handshake(val nonce: ByteArray, val ephemeral: ByteArray, val proof: ByteA
 
 object Crypto {
     const val NONCE_SIZE = 16
+    internal const val GCM = "AES/GCM/NoPadding"
+    internal const val GCM_NONCE_SIZE = 12
+    internal const val GCM_TAG_BITS = 128
+    private const val KEY_SIZE = 32
     private const val HMAC = "HmacSHA256"
     private const val CURVE = "secp256r1"
     private val proofLabel = "partybell phone".toByteArray()
     private val toPhoneLabel = "partybell to phone".toByteArray()
     private val toPcLabel = "partybell to pc".toByteArray()
+    private val beaconLabel = "partybell beacon".toByteArray()
     private val random = SecureRandom()
 
     fun handshake(secret: ByteArray, serverNonce: ByteArray, serverKey: ByteArray): Handshake? = try {
@@ -46,6 +51,20 @@ object Crypto {
         null
     }
 
+    // Opens the answer a game client sealed for this phone's discovery probe. Keep in step with plugin/BeaconReply.cs.
+    fun introduction(secret: ByteArray, probe: ByteArray, sealed: ByteArray): String? = try {
+        val key = hmac(hmac(ByteArray(KEY_SIZE), secret), beaconLabel + byteArrayOf(1))
+        Cipher.getInstance(GCM).run {
+            init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, sealed, 0, GCM_NONCE_SIZE))
+            updateAAD(probe)
+            doFinal(sealed, GCM_NONCE_SIZE, sealed.size - GCM_NONCE_SIZE).decodeToString()
+        }
+    } catch (_: GeneralSecurityException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
     private fun sessionKeys(keyMaterial: ByteArray, salt: ByteArray): SessionKeys {
         val prk = hmac(salt, keyMaterial)
         return SessionKeys(hmac(prk, toPhoneLabel + byteArrayOf(1)), hmac(prk, toPcLabel + byteArrayOf(1)))
@@ -59,20 +78,14 @@ object Crypto {
 }
 
 class Sealer(keys: SessionKeys) {
-    private companion object {
-        const val NONCE_SIZE = 12
-        const val TAG_BITS = 128
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-    }
-
     private val openKey = SecretKeySpec(keys.toPhone, "AES")
     private val sealKey = SecretKeySpec(keys.toPc, "AES")
     private var openCounter = 0L
     private var sealCounter = 0L
 
     fun open(sealed: ByteArray): ByteArray? = try {
-        Cipher.getInstance(TRANSFORMATION).run {
-            init(Cipher.DECRYPT_MODE, openKey, GCMParameterSpec(TAG_BITS, nonce(openCounter)))
+        Cipher.getInstance(Crypto.GCM).run {
+            init(Cipher.DECRYPT_MODE, openKey, GCMParameterSpec(Crypto.GCM_TAG_BITS, nonce(openCounter)))
             doFinal(sealed)
         }.also { openCounter++ }
     } catch (_: GeneralSecurityException) {
@@ -80,10 +93,10 @@ class Sealer(keys: SessionKeys) {
     }
 
     @Synchronized
-    fun seal(plain: ByteArray): ByteArray = Cipher.getInstance(TRANSFORMATION).run {
-        init(Cipher.ENCRYPT_MODE, sealKey, GCMParameterSpec(TAG_BITS, nonce(sealCounter++)))
+    fun seal(plain: ByteArray): ByteArray = Cipher.getInstance(Crypto.GCM).run {
+        init(Cipher.ENCRYPT_MODE, sealKey, GCMParameterSpec(Crypto.GCM_TAG_BITS, nonce(sealCounter++)))
         doFinal(plain)
     }
 
-    private fun nonce(counter: Long) = ByteBuffer.allocate(NONCE_SIZE).putInt(0).putLong(counter).array()
+    private fun nonce(counter: Long) = ByteBuffer.allocate(Crypto.GCM_NONCE_SIZE).putInt(0).putLong(counter).array()
 }

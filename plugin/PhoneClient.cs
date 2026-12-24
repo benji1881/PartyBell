@@ -10,12 +10,14 @@ using System.Threading.Tasks;
 
 namespace PartyBell;
 
-internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer sealer, ChatSender chat, ReadyCheck readyCheck, Inviter inviter, PartyFinder finder, DutyQueue queue, BestInSlot bis, GameErrors errors)
+internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer sealer, ChatSender chat, ReadyCheck readyCheck, Inviter inviter, PartyFinder finder, DutyQueue queue, BestInSlot bis, Materia materia, GameErrors errors)
 {
     private const int MaxMessageSize = 8192;
     private const int MaxQueued = 1000;
     private const string RefreshFriends = "friendsrefresh";
     private const string StartReadyCheck = "readycheck";
+    private const string Extract = "extract";
+    private const string MeldAll = "meld";
 
     private readonly Channel<string> outbox = Channel.CreateBounded<string>(new BoundedChannelOptions(MaxQueued) { SingleReader = true });
 
@@ -129,6 +131,8 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
                 BisLink.Type => Linked(BisLink.Read(root)),
                 RefreshFriends => Refreshed(),
                 StartReadyCheck => ReadyStarted(),
+                Extract => Extracted(),
+                MeldAll => Melded(),
                 ItemIconRequest.Type => ItemIcons(ItemIconRequest.Read(root)),
                 _ => null,
             };
@@ -156,6 +160,20 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
     private async Task<string> Answered(Answer answer) => Messages.Answered(answer.Ready, await Try(() => errors.Explain(() => readyCheck.Answer(answer.Ready))));
 
     private async Task<string> ReadyStarted() => Messages.ReadyStarted(await Try(() => errors.Explain(readyCheck.Start)));
+
+    private async Task<string> Extracted()
+    {
+        var result = new MateriaResult();
+        var outcome = await Try(() => errors.Explain(() => materia.Extract(result)));
+        return Messages.Extracted(outcome, result.Count);
+    }
+
+    private async Task<string> Melded()
+    {
+        var result = new MateriaResult();
+        var outcome = await Try(() => errors.Explain(() => materia.Meld(result)));
+        return Messages.Melded(outcome, result.Count, result.Skipped);
+    }
 
     private async Task<string> Dutied(DutyAction duty) => Messages.Duty(duty.Action, await Try(() => errors.Explain(() => queue.Act(duty.Action))));
 

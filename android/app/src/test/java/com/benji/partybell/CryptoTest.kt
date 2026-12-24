@@ -54,4 +54,16 @@ class CryptoTest {
         assertNotNull(pc.open(sealed))
         assertNull(pc.open(sealed))
     }
+
+    // The plugin seals this same answer in BeaconReplyTests.cs.
+    @Test
+    fun opensTheCharacterAGameClientSealed() {
+        val secret = ByteArray(32) { it.toByte() }
+        val probe = "PartyBell#abcd1234".toByteArray() + ByteArray(8) { it.toByte() }
+        val sealed = "0102030405060708090A0B0C138632CB0D240EA6C5BF24E97A1D7B2DBA417637AC6F8F1646579DD016F8E18D3D14".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+        assertEquals("Name Surname@World", Crypto.introduction(secret, probe, sealed))
+        assertNull(Crypto.introduction(secret, probe.copyOf().also { it[it.lastIndex]++ }, sealed))
+        assertNull(Crypto.introduction(secret, probe, ByteArray(4)))
+    }
 }

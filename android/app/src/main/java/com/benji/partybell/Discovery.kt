@@ -8,35 +8,55 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
+import java.security.SecureRandom
 
-// Finds the PC on the home network after its LAN address has changed since pairing.
+// A game client running PartyBell on the PC, and the character logged in there, as Name@World or empty.
+data class GameClient(val host: String, val port: Int, val character: String) {
+    val label: String
+        get() = if (character.isEmpty()) "Not logged in" else character.replace("@", " · ")
+}
+
+// Finds the PC's game clients, also after its LAN address has changed since pairing.
 object Discovery {
-    // Keep these in step with plugin/Beacon.cs.
-    private const val PROBE = "PartyBell?"
-    private const val REPLY = "PartyBell!"
+    // Keep these in step with plugin/Beacon.cs and plugin/PhoneServer.cs.
+    private const val PROBE = "PartyBell#"
+    private const val REPLY = "PartyBell="
+    private const val SALT_SIZE = 8
+    private const val PORTS = 8
+    private const val LAST_PORT = 65535
+    private const val MAX_REPLY = 256
     private const val WAIT_MS = 1_500L
     private val everyone: InetAddress = InetAddress.getByAddress(byteArrayOf(-1, -1, -1, -1))
+    private val random = SecureRandom()
 
     // Blocks for up to WAIT_MS, so call it off the main thread.
-    fun find(connectivity: ConnectivityManager, port: Int, phoneId: String): String? {
-        val network = connectivity.activeNetwork ?: return null
-        val probe = (PROBE + phoneId).toByteArray(Charsets.US_ASCII)
+    fun clients(connectivity: ConnectivityManager, settings: AppSettings): List<GameClient> {
+        val network = connectivity.activeNetwork ?: return emptyList()
+        val secret = Pairing.secret(settings.key)?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        // A tunnel carries no broadcasts, so the addresses from pairing are asked directly as well.
+        val known = settings.hosts.mapNotNull(PcAddress::address)
+        val probe = (PROBE + settings.phoneId).toByteArray(Charsets.US_ASCII) + ByteArray(SALT_SIZE).also(random::nextBytes)
+        val first = settings.basePort
+        val ports = first..(first + PORTS - 1).coerceAtMost(LAST_PORT)
         return try {
             DatagramSocket().use { socket ->
                 network.bindSocket(socket)
                 socket.broadcast = true
-                for (target in broadcasts(connectivity, network) + everyone) {
-                    // One unreachable subnet shouldn't stop the probe reaching the others.
-                    try {
-                        socket.send(DatagramPacket(probe, probe.size, target, port))
-                    } catch (_: IOException) {
+                for (target in broadcasts(connectivity, network) + everyone + known) {
+                    for (port in ports) {
+                        // One unreachable subnet shouldn't stop the probe reaching the others.
+                        try {
+                            socket.send(DatagramPacket(probe, probe.size, target, port))
+                        } catch (_: IOException) {
+                        }
                     }
                 }
-                listen(socket)
+                listen(socket, secret, probe, known)
             }
         } catch (_: IOException) {
-            null
+            emptyList()
         }
     }
 
@@ -49,20 +69,29 @@ object Discovery {
             InetAddress.getByAddress(ByteBuffer.allocate(4).putInt(bits).array())
         }
 
-    // Waits until the deadline, skipping stray packets, for the PC's answer from a private address.
-    private fun listen(socket: DatagramSocket): String? {
-        val reply = REPLY.toByteArray(Charsets.US_ASCII)
+    // Collects until the deadline the answers only the paired PC can have sealed, one per game client.
+    private fun listen(socket: DatagramSocket, secret: ByteArray, probe: ByteArray, known: List<InetAddress>): List<GameClient> {
+        val prefix = REPLY.toByteArray(Charsets.US_ASCII)
+        val found = HashMap<Int, GameClient>()
         val deadline = SystemClock.elapsedRealtime() + WAIT_MS
         while (true) {
             val left = deadline - SystemClock.elapsedRealtime()
-            if (left <= 0) return null
+            if (left <= 0) break
             socket.soTimeout = left.toInt()
-            // One spare byte so a longer payload can't pass as an exact match.
-            val packet = DatagramPacket(ByteArray(reply.size + 1), reply.size + 1)
-            socket.receive(packet)
-            val from = packet.address
-            val exact = packet.data.copyOf(packet.length).contentEquals(reply)
-            if (exact && from is Inet4Address && (from.isSiteLocalAddress || from.isLinkLocalAddress)) return from.hostAddress
+            val packet = DatagramPacket(ByteArray(MAX_REPLY), MAX_REPLY)
+            try {
+                socket.receive(packet)
+            } catch (_: SocketTimeoutException) {
+                break
+            }
+            val from = packet.address as? Inet4Address ?: continue
+            if (!from.isSiteLocalAddress && !from.isLinkLocalAddress && from !in known) continue
+            val reply = packet.data.copyOf(packet.length)
+            if (reply.size < prefix.size || !reply.copyOf(prefix.size).contentEquals(prefix)) continue
+            val character = Crypto.introduction(secret, probe, reply.copyOfRange(prefix.size, reply.size)) ?: continue
+            val host = from.hostAddress ?: continue
+            found.getOrPut(packet.port) { GameClient(host, packet.port, character) }
         }
+        return found.values.sortedBy { it.port }
     }
 }

@@ -80,6 +80,12 @@ internal sealed class BestInSlot(Configuration config)
         return Messages.Bis(GearSets.Link(id), null, failed.ContainsKey(id));
     }
 
+    // The pieces of the current job's set by the slot they belong in. Runs on the game thread.
+    public IReadOnlyDictionary<int, BisPiece>? Wanted() =>
+        Services.PlayerState.IsLoaded && config.BestInSlot.TryGetValue(Services.PlayerState.ClassJob.RowId, out var id) && sets.TryGetValue(id, out var set)
+            ? Placed(set.Slots, Gear.Ids())
+            : null;
+
     private async Task<GearSet?> Load(string id)
     {
         loading[id] = DateTime.UtcNow + Retry;
@@ -99,14 +105,7 @@ internal sealed class BestInSlot(Configuration config)
         return null;
     }
 
-    private Task Save(uint job, string? id) => Services.Framework.RunOnFrameworkThread(() =>
-    {
-        if (id == null)
-            config.BestInSlot.Remove(job);
-        else
-            config.BestInSlot[job] = id;
-        config.Save();
-    });
+    private Task Save(uint job, string? id) => Services.Framework.RunOnFrameworkThread(() => config.SetBestInSlot(job, id));
 
     private static BisView View(GearSet set)
     {

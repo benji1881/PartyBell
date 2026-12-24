@@ -36,6 +36,6 @@ public sealed class PairingTests
     {
         var phone = new PairedPhone { Id = "abcd1234", Secret = "secret" };
 
-        Assert.Equal("partybell://pair?hosts=192.168.1.2,100.64.0.1&port=4747&id=abcd1234&key=secret", PairingLink.Create(phone, ["192.168.1.2", "100.64.0.1"], 4747));
+        Assert.Equal("partybell://pair?hosts=192.168.1.2,100.64.0.1&port=4748&first=4747&id=abcd1234&key=secret", PairingLink.Create(phone, ["192.168.1.2", "100.64.0.1"], 4748, 4747));
     }
 }

@@ -73,11 +73,11 @@ class Connection(private val context: Context, private val settings: AppSettings
     private var listening = false
     private var secret: ByteArray? = null
     // Only tried, not saved, until a handshake through it succeeds, so a spoofed discovery reply is never kept.
-    private var discovered: String? = null
+    private var discovered: Target? = null
     private var discovering = false
 
-    private val targets: List<String>
-        get() = listOfNotNull(discovered) + settings.hosts.filter { it != discovered }
+    private val targets: List<Target>
+        get() = listOfNotNull(discovered) + settings.hosts.map { Target(it, settings.port) }.filter { it != discovered }
 
     fun restart() {
         stop()
@@ -135,13 +135,13 @@ class Connection(private val context: Context, private val settings: AppSettings
             return
         }
 
-        val host = hosts[hostIndex % hosts.size]
+        val target = hosts[hostIndex % hosts.size]
         // Unencrypted traffic is only allowed to PcAddress names, so the PC is reached through one.
         val url = try {
             HttpUrl.Builder()
                 .scheme("http")
-                .host(PcAddress.name(host) ?: throw IllegalArgumentException(host))
-                .port(settings.port)
+                .host(PcAddress.name(target.host) ?: throw IllegalArgumentException(target.host))
+                .port(target.port)
                 .build()
         } catch (_: IllegalArgumentException) {
             PartyState.setStatus(Status.NotPaired)
@@ -149,7 +149,7 @@ class Connection(private val context: Context, private val settings: AppSettings
         }
 
         if (PartyState.status.value !in waiting) PartyState.setStatus(Status.Connecting)
-        socket = client.newWebSocket(Request.Builder().url(url).build(), Listener(host, settings.phoneId, secret))
+        socket = client.newWebSocket(Request.Builder().url(url).build(), Listener(target, settings.phoneId, secret))
     }
 
     private fun disconnected() {
@@ -181,22 +181,25 @@ class Connection(private val context: Context, private val settings: AppSettings
         schedule(refused ?: status, quick = !farewell)
     }
 
-    // Every address failed, so the PC's LAN address may have changed since pairing.
+    // Every address failed, so the PC's LAN address may have changed since pairing, or the game client moved to another port.
     private fun discover() {
         if (discovering) return
         discovering = true
-        val port = settings.port
-        val phoneId = settings.phoneId
         thread(name = TAG) {
-            val host = Discovery.find(connectivity, port, phoneId)
-            handler.post { found(host) }
+            val clients = Discovery.clients(connectivity, settings)
+            handler.post { found(clients) }
         }
     }
 
-    private fun found(host: String?) {
+    private fun found(clients: List<GameClient>) {
         discovering = false
-        if (!running || host == null || host in targets) return
-        discovered = host
+        val port = settings.port
+        val character = settings.character
+        val client = clients.firstOrNull { it.port == port }
+            ?: if (character.isEmpty()) clients.firstOrNull() else clients.firstOrNull { it.character == character }
+        val target = client?.let { Target(it.host, it.port) }
+        if (!running || target == null || target in targets) return
+        discovered = target
         hostIndex = 0
         if (socket == null) nudge()
     }
@@ -235,7 +238,9 @@ class Connection(private val context: Context, private val settings: AppSettings
 
     private fun versionStatus(theirs: Int) = if (theirs < Protocol.VERSION) Status.UpdatePlugin else Status.UpdateApp
 
-    private inner class Listener(private val host: String, private val phoneId: String, private val secret: ByteArray) : WebSocketListener() {
+    private data class Target(val host: String, val port: Int)
+
+    private inner class Listener(private val target: Target, private val phoneId: String, private val secret: ByteArray) : WebSocketListener() {
         private var sealer: Sealer? = null
         private var closeStatus: Status? = null
         private var opened = false
@@ -309,8 +314,8 @@ class Connection(private val context: Context, private val settings: AppSettings
                     }
                     PartyState.setStatus(Status.Connected)
                     refused = null
-                    if (host == discovered) {
-                        settings.remember(host)
+                    if (target == discovered) {
+                        settings.remember(target.host, target.port)
                         discovered = null
                     }
                     Updater.check(context)
@@ -318,6 +323,7 @@ class Connection(private val context: Context, private val settings: AppSettings
                 if (!missingIcons.isNullOrEmpty()) PartyState.sender?.invoke(Protocol.itemIcons(missingIcons))
                 if (message != null) {
                     PartyState.apply(message)
+                    if (message is CharacterUpdate) message.profile?.let { settings.character = "${it.name}@${it.world}" }
                     if (message is Live) notifier.notify(message.item)
                     if (message is History && message.reset) notifier.clearChat(message.all)
                     if (message is Answered) notifier.answered(message)
@@ -338,12 +344,12 @@ class Connection(private val context: Context, private val settings: AppSettings
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            Log.i(TAG, "$host closed the connection: $code $reason")
+            Log.i(TAG, "${target.host} closed the connection: $code $reason")
             done(webSocket)
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            Log.i(TAG, "Connection to $host failed: $t")
+            Log.i(TAG, "Connection to ${target.host} failed: $t")
             done(webSocket)
         }
 

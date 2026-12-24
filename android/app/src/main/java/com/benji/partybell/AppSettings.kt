@@ -35,6 +35,10 @@ class AppSettings(context: Context) {
     val port: Int
         get() = prefs.getInt("port", 4747)
 
+    // The first of the ports the PC's game clients listen on, one each.
+    val basePort: Int
+        get() = prefs.getInt("base_port", port)
+
     val phoneId: String
         get() = prefs.getString("phone_id", "").orEmpty()
 
@@ -93,6 +97,10 @@ class AppSettings(context: Context) {
     val isPaired: Boolean
         get() = hosts.isNotEmpty() && phoneId.isNotEmpty() && key.isNotEmpty()
 
+    var character: String
+        get() = prefs.getString("character", "").orEmpty()
+        set(value) = prefs.edit { putString("character", value) }
+
     val shouldConnect: Boolean
         get() = enabled && isPaired
 
@@ -100,6 +108,8 @@ class AppSettings(context: Context) {
         prefs.edit {
             putString("hosts", pairing.hosts.joinToString(","))
             putInt("port", pairing.port)
+            putInt("base_port", pairing.first)
+            remove("character")
             putString("phone_id", pairing.id)
             putString("key", Vault.seal(pairing.key))
             putBoolean("enabled", true)
@@ -108,8 +118,14 @@ class AppSettings(context: Context) {
     }
 
     // Discovery only finds home-network addresses, so the found one replaces the stale LAN ones and the tunnel address, which doesn't change, stays.
-    fun remember(found: String) = prefs.edit {
-        putString("hosts", (listOf(found) + hosts.filter(PcAddress::isTunnel)).distinct().joinToString(","))
+    fun remember(found: String, port: Int) {
+        val known = hosts
+        val first = basePort
+        prefs.edit {
+            if (found !in known) putString("hosts", (listOf(found) + known.filter(PcAddress::isTunnel)).joinToString(","))
+            putInt("base_port", first)
+            putInt("port", port)
+        }
     }
 
     fun notifies(kind: NotifyKind) = prefs.getBoolean(kind.key, kind.default)

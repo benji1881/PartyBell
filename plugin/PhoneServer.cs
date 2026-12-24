@@ -10,8 +10,9 @@ using System.Threading.Tasks;
 
 namespace PartyBell;
 
-internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender chat, ReadyCheck readyCheck, Inviter inviter, PartyFinder finder, DutyQueue queue, BestInSlot bis, GameErrors errors) : IDisposable
+internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender chat, ReadyCheck readyCheck, Inviter inviter, PartyFinder finder, DutyQueue queue, BestInSlot bis, Materia materia, GameErrors errors) : IDisposable
 {
+    public const int Ports = 8;
     private const int MaxHandshakes = 8;
     private const int MaxHandshakesPerAddress = 2;
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
@@ -30,6 +31,13 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
 
     public bool Running => listener != null;
 
+    public int Port { get; private set; }
+
+    public string Character
+    {
+        set => beacon.Character = value;
+    }
+
     public PairedPhone? Pending { get; set; }
 
     public void Start()
@@ -37,20 +45,36 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
         Stop();
         try
         {
-            listener = new TcpListener(IPAddress.Any, config.Port);
-            listener.Start();
+            listener = Listen();
             Error = null;
         }
         catch (SocketException e)
         {
-            listener = null;
             Error = e.Message;
             return;
         }
 
-        beacon.Start(config.Port);
+        beacon.Start(Port);
         cancel = new CancellationTokenSource();
         _ = AcceptLoop(listener, cancel.Token);
+    }
+
+    // Each game client on this PC takes the next free port. Keep the count in step with Discovery.kt.
+    private TcpListener Listen()
+    {
+        for (var port = config.Port; ; port++)
+        {
+            var server = new TcpListener(IPAddress.Any, port) { ExclusiveAddressUse = true };
+            try
+            {
+                server.Start();
+                Port = port;
+                return server;
+            }
+            catch (SocketException) when (port + 1 < config.Port + Ports && port < IPEndPoint.MaxPort)
+            {
+            }
+        }
     }
 
     // Listens while any phone is paired. Restarting also drops phones that were just forgotten.
@@ -167,7 +191,7 @@ internal sealed class PhoneServer(Feed feed, Configuration config, ChatSender ch
                 return;
 
             using var sealer = new Sealer(session);
-            var client = new PhoneClient(phone, socket, sealer, chat, readyCheck, inviter, finder, queue, bis, errors);
+            var client = new PhoneClient(phone, socket, sealer, chat, readyCheck, inviter, finder, queue, bis, materia, errors);
             try
             {
                 feed.Join(client, phone.PairedAt);

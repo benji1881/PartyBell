@@ -49,7 +49,7 @@ internal sealed class MainWindow : Window
         ImGui.TextWrapped("Scan this with the PartyBell app. Keep it hidden while streaming.");
         ImGui.PushStyleColor(ImGuiCol.Text, MutedColor);
         ImGui.TextWrapped("If Windows asks to let the game use your network, allow it on private networks only.");
-        ImGui.TextWrapped($"On Linux or Mac with a firewall on, allow TCP and UDP port {config.Port} from your home network.");
+        ImGui.TextWrapped($"On Linux or Mac with a firewall on, allow TCP and UDP ports {config.Port} to {config.Port + PhoneServer.Ports - 1} from your home network.");
         ImGui.PopStyleColor();
         ImGui.Spacing();
         qr.Draw(QrSize);
@@ -85,13 +85,14 @@ internal sealed class MainWindow : Window
         Toggle("Allow joining listings from phones", config.AllowPhoneJoin, on => config.AllowPhoneJoin = on);
         Toggle("Allow accepting duties from phones", config.AllowPhoneDuty, on => config.AllowPhoneDuty = on);
         Toggle("Allow posting listings from phones", config.AllowPhoneRecruit, on => config.AllowPhoneRecruit = on);
+        Toggle("Allow melding and extracting materia from phones", config.AllowPhoneMateria, on => config.AllowPhoneMateria = on);
 
         ImGui.Separator();
         DrawPhones();
 
         ImGui.Separator();
         if (server.Error is { } error)
-            ImGui.TextColored(ErrorColor, $"Port {config.Port} is not available: {error}");
+            ImGui.TextColored(ErrorColor, $"Ports {config.Port} to {config.Port + PhoneServer.Ports - 1} are not available: {error}");
         else
             ImGui.TextUnformatted(feed.Count == 1 ? "1 phone connected" : $"{feed.Count} phones connected");
     }
@@ -100,8 +101,7 @@ internal sealed class MainWindow : Window
     {
         if (!ImGui.Checkbox(label, ref value))
             return;
-        set(value);
-        config.Save();
+        config.Set(() => set(value));
     }
 
     private void DrawPhones()
@@ -139,7 +139,7 @@ internal sealed class MainWindow : Window
             return;
         var phone = PairedPhone.Create();
         server.Pending = phone;
-        pairing = new QrCode(PairingLink.Create(phone, addresses.Select(a => a.Address), config.Port));
+        pairing = new QrCode(PairingLink.Create(phone, addresses.Select(a => a.Address), server.Port, config.Port));
     }
 
     private void CancelPairing()
@@ -162,8 +162,7 @@ internal sealed class MainWindow : Window
         if (port == config.Port)
             return;
 
-        config.Port = port;
-        config.Save();
+        config.Set(() => config.Port = port);
         server.Restart();
     }
 }

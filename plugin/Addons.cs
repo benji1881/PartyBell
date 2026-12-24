@@ -54,6 +54,23 @@ internal static unsafe class Addons
         addon->SetPosition((short)((stage->ScreenSize.Width - width) / 2), (short)((stage->ScreenSize.Height - height) / 2));
     }
 
+    public static void Fire(AtkUnitBase* addon, params int[] values)
+    {
+        if (addon == null)
+            return;
+        var sent = stackalloc AtkValue[values.Length];
+        for (var i = 0; i < values.Length; i++)
+            sent[i] = new AtkValue { Type = AtkValueType.Int, Int = values[i] };
+        addon->FireCallback((uint)values.Length, sent, true);
+    }
+
+    public static void Close(string name)
+    {
+        var addon = Ready(name);
+        if (addon != null)
+            addon->Close(true);
+    }
+
     public static bool Click(AtkUnitBase* addon, AtkComponentButton* button)
     {
         if (button == null || button->AtkComponentBase.OwnerNode == null)

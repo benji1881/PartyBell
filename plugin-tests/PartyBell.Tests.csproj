@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\plugin\BeaconReply.cs" />
     <Compile Include="..\plugin\GameErrors.cs" />
     <Compile Include="..\plugin\Member.cs" />
     <Compile Include="..\plugin\Network.cs" />
