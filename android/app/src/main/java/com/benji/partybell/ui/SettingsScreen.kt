@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,6 +74,8 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
     val character by PartyState.character.collectAsStateWithLifecycle()
     var showLicences by rememberSaveable { mutableStateOf(false) }
     var showCharacters by rememberSaveable { mutableStateOf(false) }
+    var developer by remember { mutableStateOf(settings.developer) }
+    var taps by remember { mutableIntStateOf(0) }
 
     if (showLicences) {
         LicencesScreen(onBack = { showLicences = false }, modifier = modifier)
@@ -181,8 +184,26 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
             },
         )
 
+        if (developer) {
+            DeveloperSection(settings, paired, onCharacter = { showCharacters = true }) {
+                developer = false
+                taps = 0
+            }
+        }
+
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text("PartyBell ${Updater.current(context)} · by benji1881", color = AppColors.muted, fontSize = 12.sp)
+            Text(
+                "PartyBell ${Updater.current(context)} · by benji1881",
+                color = AppColors.muted,
+                fontSize = 12.sp,
+                modifier = Modifier.clickable(enabled = !developer, interactionSource = null, indication = null) {
+                    if (++taps == DEVELOPER_TAPS) {
+                        developer = true
+                        settings.developer = true
+                        PartyState.notice("Developer mode is on")
+                    }
+                },
+            )
             Text(
                 "Open source licences",
                 color = AppColors.accent,
@@ -224,29 +245,35 @@ private fun BatteryWarning(onClick: () -> Unit) {
 @Composable
 private fun NotifyRow(settings: AppSettings, kind: NotifyKind, modifier: Modifier) {
     var on by remember { mutableStateOf(settings.notifies(kind)) }
+    SwitchRow(kind.label, on, modifier) {
+        on = it
+        settings.setNotifies(kind, it)
+    }
+}
+
+@Composable
+internal fun SwitchRow(label: String, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .toggleable(value = on, role = Role.Switch) {
-                on = it
-                settings.setNotifies(kind, it)
-            }
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 52.dp)
             .padding(horizontal = RowPadding),
     ) {
-        Text(kind.label, color = AppColors.text, modifier = Modifier.weight(1f))
+        Text(label, color = AppColors.text, modifier = Modifier.weight(1f))
         AppSwitch(checked = on, onCheckedChange = null)
     }
 }
 
 /** A labelled grouped list, like the ones on the Chats and Friends tabs. Each row gets its place in the group as a modifier. */
 @Composable
-private fun Group(title: String?, rows: List<@Composable (Modifier) -> Unit>) {
+internal fun Group(title: String?, rows: List<@Composable (Modifier) -> Unit>) {
     Column {
         title?.let { SectionLabel(it) }
         rows.forEachIndexed { index, row -> row(Modifier.groupRow(index, rows.size)) }
     }
 }
 
-private val RowPadding = 16.dp
+internal val RowPadding = 16.dp
+private const val DEVELOPER_TAPS = 7

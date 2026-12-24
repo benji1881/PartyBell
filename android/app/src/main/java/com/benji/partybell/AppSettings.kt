@@ -101,8 +101,16 @@ class AppSettings(context: Context) {
         get() = prefs.getString("character", "").orEmpty()
         set(value) = prefs.edit { putString("character", value) }
 
+    var developer: Boolean
+        get() = prefs.getBoolean("developer", false)
+        set(value) = prefs.edit { putBoolean("developer", value) }
+
+    var demo: Boolean
+        get() = prefs.getBoolean("demo", false)
+        set(value) = prefs.edit { putBoolean("demo", value) }
+
     val shouldConnect: Boolean
-        get() = enabled && isPaired
+        get() = enabled && isPaired && !demo
 
     fun pair(pairing: Pairing) {
         prefs.edit {

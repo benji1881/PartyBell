@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         TellHistory.load(this)
         if (savedInstanceState == null) request.value = intent.getStringExtra(Notifier.EXTRA_OPEN)
         val settings = AppSettings(this)
+        Demo.resume(settings)
 
         setContent {
             PartyBellTheme {

@@ -67,6 +67,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.benji.partybell.AppSettings
+import com.benji.partybell.Demo
 import com.benji.partybell.Discovery
 import com.benji.partybell.GameClient
 import com.benji.partybell.PartyService
@@ -134,7 +135,7 @@ internal fun CharacterSwitcher(modifier: Modifier = Modifier, inset: Dp? = null,
 private fun CharacterList(settings: AppSettings, width: Dp, inset: Dp?, joined: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val clients by gameClients(settings)
-    val others = clients?.filter { it.port != settings.port }
+    val others = clients?.filter { it.port != port(settings) }
     val shape = if (joined) JoinedShape else CardShape
     val line = AppColors.line
     val row = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -221,7 +222,7 @@ internal fun CharacterPicker(settings: AppSettings, onDismiss: () -> Unit) {
                         .heightIn(min = 52.dp),
                 ) {
                     Text(client.label, color = AppColors.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    if (client.port == settings.port) Text("Current", color = AppColors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    if (client.port == port(settings)) Text("Current", color = AppColors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -232,7 +233,7 @@ internal fun CharacterPicker(settings: AppSettings, onDismiss: () -> Unit) {
 private fun gameClients(settings: AppSettings): State<List<GameClient>?> {
     val context = LocalContext.current
     return produceState(null) {
-        value = withContext(Dispatchers.IO) { Discovery.clients(context.getSystemService(ConnectivityManager::class.java), settings) }
+        value = if (settings.demo) Demo.clients else withContext(Dispatchers.IO) { Discovery.clients(context.getSystemService(ConnectivityManager::class.java), settings) }
     }
 }
 
@@ -242,7 +243,10 @@ private fun searching(clients: List<GameClient>?) = when {
     else -> "No other game is running on your PC."
 }
 
+private fun port(settings: AppSettings) = if (settings.demo) Demo.port else settings.port
+
 private fun follow(context: Context, settings: AppSettings, client: GameClient) {
+    if (settings.demo) return Demo.follow(client)
     settings.remember(client.host, client.port)
     settings.character = client.character
     if (settings.shouldConnect) PartyService.start(context)

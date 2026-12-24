@@ -299,6 +299,12 @@ object PartyState {
         }
     }
 
+    fun forgetRequests() = unanswered.set(0)
+
+    fun notice(text: String) {
+        noticesFlow.tryEmit(text)
+    }
+
     fun setStatus(status: Status) {
         statusFlow.value = status
     }

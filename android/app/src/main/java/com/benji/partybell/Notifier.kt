@@ -196,6 +196,14 @@ class Notifier(private val context: Context, private val settings: AppSettings) 
         }
     }
 
+    fun clear() {
+        conversations.clear()
+        burst = null
+        manager.activeNotifications
+            .filter { it.id != SERVICE_ID && it.id != UPDATE_ID }
+            .forEach { manager.cancel(it.tag, it.id) }
+    }
+
     fun opened(conversation: String) {
         conversations.remove(conversation)
         manager.cancel(conversation, CHAT_ID)

@@ -14,19 +14,21 @@ class PartyService : Service() {
         private const val ACTION_NUDGE = "com.benji.partybell.NUDGE"
         private const val ACTION_WAKE = "com.benji.partybell.WAKE"
 
-        fun start(context: Context) =
-            ContextCompat.startForegroundService(context, Intent(context, PartyService::class.java))
+        fun start(context: Context) = launch(context, Intent(context, PartyService::class.java))
 
         // Starts the service if it isn't running, without dropping a connection that is.
         fun nudgeIfEnabled(context: Context) {
             if (AppSettings(context).shouldConnect) nudge(context)
         }
 
-        fun nudge(context: Context) =
-            ContextCompat.startForegroundService(context, Intent(context, PartyService::class.java).setAction(ACTION_NUDGE))
+        fun nudge(context: Context) = launch(context, Intent(context, PartyService::class.java).setAction(ACTION_NUDGE))
 
         fun stop(context: Context) =
             context.stopService(Intent(context, PartyService::class.java))
+
+        private fun launch(context: Context, intent: Intent) {
+            if (!AppSettings(context).demo) ContextCompat.startForegroundService(context, intent)
+        }
     }
 
     private lateinit var connection: Connection
@@ -58,6 +60,7 @@ class PartyService : Service() {
 
     override fun onDestroy() {
         connection.stop()
+        Demo.resume(AppSettings(this))
         super.onDestroy()
     }
 
