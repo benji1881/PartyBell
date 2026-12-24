@@ -17,7 +17,8 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
     private const string RefreshFriends = "friendsrefresh";
     private const string StartReadyCheck = "readycheck";
     private const string Extract = "extract";
-    private const string MeldAll = "meld";
+    private const string Melders = "melders";
+    private const string StopMeld = "stopmeld";
 
     private readonly Channel<string> outbox = Channel.CreateBounded<string>(new BoundedChannelOptions(MaxQueued) { SingleReader = true });
 
@@ -132,7 +133,9 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
                 RefreshFriends => Refreshed(),
                 StartReadyCheck => ReadyStarted(),
                 Extract => Extracted(),
-                MeldAll => Melded(),
+                MeldRequest.Type => Melded(MeldRequest.Read(root)),
+                Melders => Towns(),
+                StopMeld => Stopped(),
                 ItemIconRequest.Type => ItemIcons(ItemIconRequest.Read(root)),
                 _ => null,
             };
@@ -168,11 +171,30 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
         return Messages.Extracted(outcome, result.Count);
     }
 
-    private async Task<string> Melded()
+    private async Task<string> Melded(MeldRequest request)
     {
         var result = new MateriaResult();
-        var outcome = await Try(() => errors.Explain(() => materia.Meld(result, slot => Send(Messages.Melding(slot)), () => Send(bis.Message()))));
-        return Messages.Melded(outcome, result.Count, result.Skipped);
+        var outcome = await Try(() => errors.Explain(() => materia.Meld(result, request), Reason.Failed));
+        return Messages.Melded(outcome, result);
+    }
+
+    private static async Task<string> Towns()
+    {
+        try
+        {
+            return Messages.Melders(await MelderTowns.Read());
+        }
+        catch (Exception e)
+        {
+            Services.Log.Error(e, "Could not read the materia melders.");
+            return Messages.Melders([]);
+        }
+    }
+
+    private Task<string>? Stopped()
+    {
+        materia.Stop();
+        return null;
     }
 
     private async Task<string> Dutied(DutyAction duty) => Messages.Duty(duty.Action, await Try(() => errors.Explain(() => queue.Act(duty.Action))));

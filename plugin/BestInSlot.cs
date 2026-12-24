@@ -86,6 +86,12 @@ internal sealed class BestInSlot(Configuration config)
             ? Placed(set.Slots, Gear.Ids())
             : null;
 
+    public async Task<bool> Ready()
+    {
+        var id = await Services.Framework.RunOnFrameworkThread(() => Services.PlayerState.IsLoaded ? config.BestInSlot.GetValueOrDefault(Services.PlayerState.ClassJob.RowId) : null);
+        return id != null && (sets.ContainsKey(id) || await Load(id) != null);
+    }
+
     private async Task<GearSet?> Load(string id)
     {
         loading[id] = DateTime.UtcNow + Retry;

@@ -50,6 +50,7 @@ import com.benji.partybell.PairingScanner
 import com.benji.partybell.PartyService
 import com.benji.partybell.PartyState
 import com.benji.partybell.ScanResult
+import com.benji.partybell.Status
 import com.benji.partybell.InstallState
 import com.benji.partybell.Installer
 import com.benji.partybell.Updater
@@ -169,6 +170,8 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
             }
         }
 
+        MeldSection(settings, character, status == Status.Connected)
+
         notifyGroups.forEach { (label, kinds) ->
             Group("$label notifications", kinds.map { kind -> { row: Modifier -> NotifyRow(settings, kind, row) } })
         }
@@ -252,7 +255,7 @@ private fun NotifyRow(settings: AppSettings, kind: NotifyKind, modifier: Modifie
 }
 
 @Composable
-internal fun SwitchRow(label: String, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, on: Boolean, modifier: Modifier, sub: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -261,7 +264,10 @@ internal fun SwitchRow(label: String, on: Boolean, modifier: Modifier, onChange:
             .heightIn(min = 52.dp)
             .padding(horizontal = RowPadding),
     ) {
-        Text(label, color = AppColors.text, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(label, color = AppColors.text)
+            sub?.let { Text(it, color = AppColors.muted, fontSize = 13.sp) }
+        }
         AppSwitch(checked = on, onCheckedChange = null)
     }
 }

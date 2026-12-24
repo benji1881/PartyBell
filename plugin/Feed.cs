@@ -22,6 +22,7 @@ internal sealed class Feed
     private string character = Messages.Character(null);
     private string recruit = Messages.Recruit(false, []);
     private string bis = Messages.Bis(null, null);
+    private string meldRun = Messages.MeldRun(false, false);
     private readonly Dictionary<int, string> listings = [];
 
     public int Count
@@ -55,6 +56,8 @@ internal sealed class Feed
     public void SetRecruit(string json) => Replace(ref recruit, json);
 
     public void SetBis(string json) => Replace(ref bis, json);
+
+    public void SetMeldRun(string json) => Replace(ref meldRun, json);
 
     public void SetListings(int category, string json)
     {
@@ -122,6 +125,7 @@ internal sealed class Feed
             client.Send(character);
             client.Send(recruit);
             client.Send(bis);
+            client.Send(meldRun);
             client.Send(Messages.NoListings());
             foreach (var json in listings.Values)
                 client.Send(json);

@@ -15,6 +15,8 @@ internal static unsafe class Addons
         return addon != null && addon->IsReady && addon->IsVisible ? addon : null;
     }
 
+    public static bool Open(string name) => Ready(name) != null;
+
     // The open yes or no window that the given part of the game asked for.
     public static AtkUnitBase* Prompt(AgentId owner)
     {

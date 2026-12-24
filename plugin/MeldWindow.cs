@@ -4,7 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
 namespace PartyBell;
 
-internal sealed record Meld(int Slot, uint Item, uint Materia);
+internal sealed record Meld(int Slot, uint Item, uint Materia, bool Alone);
 
 // Drives the game's materia melding window.
 internal static unsafe class MeldWindow
@@ -19,6 +19,7 @@ internal static unsafe class MeldWindow
     private const int PickTab = 0;
     private const int PickPieceRow = 1;
     private const int PickMateriaRow = 2;
+    private const int Yes = 0;
 
     private delegate bool Wanted(InventoryItem* item);
 
@@ -32,7 +33,9 @@ internal static unsafe class MeldWindow
 
     public static bool Asking => Addons.Ready(Dialog) != null;
 
-    public static bool Has(uint materia) => InventoryManager.Instance()->GetInventoryItemCount(materia) > 0;
+    public static bool Has(uint materia) => Held(materia) > 0;
+
+    public static int Held(uint materia) => InventoryManager.Instance()->GetInventoryItemCount(materia);
 
     public static void Show()
     {
@@ -59,6 +62,13 @@ internal static unsafe class MeldWindow
     {
         var dialog = Addons.Ready(Dialog);
         return dialog != null && PiecePicked(meld) && MateriaPicked(meld) && Addons.Click(dialog, dialog->GetComponentButtonById(MeldButton));
+    }
+
+    public static bool Accept()
+    {
+        var prompt = Addons.Prompt(AgentId.MateriaAttach);
+        Addons.Fire(prompt, Yes);
+        return prompt != null;
     }
 
     public static void Close()

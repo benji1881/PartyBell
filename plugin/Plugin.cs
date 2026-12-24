@@ -10,7 +10,7 @@ namespace PartyBell;
 
 public sealed class Plugin : IDalamudPlugin
 {
-    private const string Command = "/partybell";
+    private static readonly string[] Commands = [ChatCommand.Name, ChatCommand.Alias];
     private static readonly TimeSpan ReadInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan ZoneGrace = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan FriendInterval = TimeSpan.FromSeconds(2);
@@ -26,6 +26,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly DutyQueue queue;
     private readonly PartyFinder finder;
     private readonly BestInSlot bis;
+    private readonly Materia materia;
+    private readonly AutoMeld autoMeld;
     private readonly MainWindow window;
     private readonly Configuration config;
     private DateTime nextRead;
@@ -46,7 +48,9 @@ public sealed class Plugin : IDalamudPlugin
         var errors = new GameErrors();
         var sender = new ChatSender(config, tracker, errors);
         bis = new BestInSlot(config);
-        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(config, tracker), finder, queue, bis, new Materia(config, bis), errors);
+        materia = new Materia(config, bis, feed);
+        autoMeld = new AutoMeld(bis, materia);
+        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(config, tracker), finder, queue, bis, materia, errors);
         chat = new ChatRelay(config, feed, tracker, sender, errors);
         window = new MainWindow(config, server, feed);
         windows.AddWindow(window);
@@ -55,22 +59,44 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.OpenMainUi += window.Toggle;
         pluginInterface.UiBuilder.OpenConfigUi += window.Toggle;
-        Services.CommandManager.AddHandler(Command, new CommandInfo((_, _) => window.Toggle()) { HelpMessage = "Open PartyBell." });
+        foreach (var command in Commands)
+            Services.CommandManager.AddHandler(command, new CommandInfo(OnCommand) { HelpMessage = CommandTexts.Help });
         Services.Framework.Update += OnUpdate;
     }
 
     public void Dispose()
     {
         Services.Framework.Update -= OnUpdate;
-        Services.CommandManager.RemoveHandler(Command);
+        foreach (var command in Commands)
+            Services.CommandManager.RemoveHandler(command);
         Services.PluginInterface.UiBuilder.Draw -= windows.Draw;
         Services.PluginInterface.UiBuilder.OpenMainUi -= window.Toggle;
         Services.PluginInterface.UiBuilder.OpenConfigUi -= window.Toggle;
         windows.RemoveAllWindows();
+        materia.Stop();
         chat.Dispose();
         server.Dispose();
         readyCheck.Dispose();
         finder.Dispose();
+    }
+
+    private void OnCommand(string command, string arguments)
+    {
+        switch (ChatCommand.Parse(arguments))
+        {
+            case ChatCommandKind.Toggle:
+                window.Toggle();
+                break;
+            case ChatCommandKind.AutoMeld:
+                autoMeld.Start();
+                break;
+            case ChatCommandKind.Stop:
+                autoMeld.Stop();
+                break;
+            default:
+                AutoMeld.Say(CommandTexts.Usage);
+                break;
+        }
     }
 
     private void OnUpdate(IFramework framework)
@@ -81,6 +107,7 @@ public sealed class Plugin : IDalamudPlugin
         if (now < nextRead)
             return;
         nextRead = now + ReadInterval;
+        materia.Enforce();
         finder.Update(now);
         server.Character = Services.PlayerState.IsLoaded && Services.PlayerState.HomeWorld.ValueNullable is { } world
             ? $"{Services.PlayerState.CharacterName}@{world.Name.ExtractText()}"

@@ -21,6 +21,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool AllowPhoneRecruit { get; set; } = true;
     public bool AllowPhoneStartReadyCheck { get; set; } = true;
     public bool AllowPhoneMateria { get; set; } = true;
+    public bool AllowPhoneTravel { get; set; }
     public List<PairedPhone> Phones { get; set; } = [];
     public Dictionary<uint, string> BestInSlot { get; set; } = [];
 
@@ -85,6 +86,7 @@ public sealed class Configuration : IPluginConfiguration
         AllowPhoneDuty = saved.AllowPhoneDuty;
         AllowPhoneRecruit = saved.AllowPhoneRecruit;
         AllowPhoneMateria = saved.AllowPhoneMateria;
+        AllowPhoneTravel = saved.AllowPhoneTravel;
         return port != Port || phones.Any(p => !Phones.Contains(p));
     }
 

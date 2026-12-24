@@ -93,16 +93,21 @@ internal static class Messages
 
     public static string Melding(int slot) => Json(new { type = "melding", slot });
 
-    public static string Melded(Outcome outcome, int count, int skipped) => Reply("melded", outcome, new { count, skipped });
+    public static string Melded(Outcome outcome, MateriaResult result) =>
+        Reply("melded", outcome, new { count = result.Count, skipped = result.Skipped, pieces = result.Pieces, closest = result.Closest }, result.Count > 0 && outcome.Error.Length == 0);
+
+    public static string MeldRun(bool on, bool travelling) => Json(new { type = "meldrun", on, travelling });
+
+    public static string Melders(IReadOnlyList<MelderTown> towns) => Json(new { type = "melders", towns });
 
     public static string BisLinked(Outcome outcome, IReadOnlyList<BisChoice> choices) => Reply("bislinked", outcome, new { choices });
 
     // The answer to a phone request: ok, or the reason it failed, plus any fields that say which request it was.
-    private static string Reply(string type, Outcome outcome, object? fields = null)
+    private static string Reply(string type, Outcome outcome, object? fields = null, bool done = false)
     {
         var reply = fields == null ? new JsonObject() : JsonSerializer.SerializeToNode(fields, Options)!.AsObject();
         reply["type"] = type;
-        reply["ok"] = outcome.Reason == null;
+        reply["ok"] = done || outcome.Reason == null;
         reply["reason"] = outcome.Reason ?? "";
         reply["error"] = outcome.Error;
         return reply.ToJsonString(Options);

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Game.ClientState.Conditions;
 using Sheets = Lumina.Excel.Sheets;
+using static PartyBell.Frames;
 
 namespace PartyBell;
 
@@ -12,17 +13,22 @@ internal sealed class MateriaResult
 {
     public int Count;
     public int Skipped;
+    public int Pieces;
+    public bool Closest;
 }
 
 // Extracts and melds materia for a phone, one request at a time.
-internal sealed class Materia(Configuration config, BestInSlot bis)
+internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
 {
+    private const int NoSlot = -1;
     private static readonly TimeSpan Step = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Work = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(400);
 
     private int running;
+    private CancellationTokenSource? stopping;
+    private volatile bool away;
+    private volatile bool owned;
 
     // Extracts from every equipped piece that is fully spiritbound.
     public Task<string?> Extract(MateriaResult result) => Run(async () =>
@@ -73,67 +79,121 @@ internal sealed class Materia(Configuration config, BestInSlot bis)
     });
 
     // Melds the materia the best in slot set still wants into the pieces already worn, guaranteed slots only.
-    public Task<string?> Meld(MateriaResult result, Action<int> melding, Action attached) => Run(async () =>
+    public Task<string?> Meld(MateriaResult result, MeldRequest request, bool owner = false) => Run(async () =>
     {
-        var blocked = await Game(() => GameState.Busy() ? Reason.NotReady : !MeldWindow.Unlocked ? Reason.Locked : null);
-        if (blocked != null)
-            return blocked;
-        if (await Game(Next) == null)
-        {
-            result.Skipped = await Game(() => Pending().Count);
-            return Reason.Nothing;
-        }
+        var stop = (stopping = new CancellationTokenSource()).Token;
+        Publish(true, false);
         try
         {
-            await Game(MeldWindow.Show);
-            if (!await Until(() => MeldWindow.Settled, Step))
-                return Reason.NoWindow;
-            if (!await Game(() => MeldWindow.OnEquipped))
-            {
-                await Game(MeldWindow.ShowEquipped);
-                if (!await Until(() => MeldWindow.OnEquipped, Step))
-                    return Reason.Failed;
-            }
-            await Task.Delay(Pause);
-            while (await Game(Next) is { } meld)
-            {
-                melding(meld.Slot);
-                if (!await Attach(meld))
-                    return result.Count > 0 ? null : Reason.Failed;
-                result.Count++;
-                await Game(attached);
-            }
-            return null;
+            var reason = await MeldAll(result, request, stop);
+            return reason == Reason.Failed && result.Count > 0 ? null : reason;
+        }
+        catch (OperationCanceledException)
+        {
+            return Reason.Stopped;
         }
         finally
         {
+            stopping = null;
+            feed.Broadcast(Messages.Melding(NoSlot));
+            Publish(false, false);
             await Game(MeldWindow.Close);
             result.Skipped = await Game(() => Pending().Count);
         }
-    });
+    }, owner);
 
-    private static async Task<bool> Attach(Meld meld)
+    public bool Stop()
+    {
+        var run = stopping;
+        run?.Cancel();
+        return run != null;
+    }
+
+    public void Enforce()
+    {
+        if (!owned && (!config.AllowPhoneMateria || (away && !config.AllowPhoneTravel)))
+            Stop();
+    }
+
+    private void Publish(bool on, bool travelling)
+    {
+        away = travelling;
+        feed.SetMeldRun(Messages.MeldRun(on, travelling));
+    }
+
+    private async Task<string?> MeldAll(MateriaResult result, MeldRequest request, CancellationToken stop)
+    {
+        if (await Game(GameState.Busy))
+            return Reason.NotReady;
+        if (await Game(() => Next(true) ?? Next(false)) == null)
+            return Reason.Nothing;
+        if (await Game(() => Next(true)) != null)
+        {
+            await Game(MeldWindow.Show);
+            if (await Attach(true, result, stop) is { } failed)
+                return failed;
+            await Game(MeldWindow.Close);
+        }
+        var left = await Game(() => MeldPlan.Held(Pending().Where(m => !m.Alone), m => m.Materia, MeldWindow.Held));
+        if (left.Count == 0)
+            return null;
+        result.Pieces = left.Select(m => m.Slot).Distinct().Count();
+        await Until(() => !GameState.Busy(), Step, stop);
+        return await Game(() => MelderTrip.Blocked(request.Travel && (owned || config.AllowPhoneTravel)))
+            ?? await MelderTrip.Go(left, request.Town, result, travelling => Publish(true, travelling), stop)
+            ?? await Attach(false, result, stop);
+    }
+
+    private async Task<string?> Attach(bool alone, MateriaResult result, CancellationToken stop)
+    {
+        if (!await Until(() => MeldWindow.Settled, Step, stop))
+            return Reason.NoWindow;
+        if (!await Game(() => MeldWindow.OnEquipped))
+        {
+            await Game(MeldWindow.ShowEquipped);
+            if (!await Until(() => MeldWindow.OnEquipped, Step, stop))
+                return Reason.Failed;
+        }
+        await Task.Delay(Pause, stop);
+        while (await Game(() => Next(alone)) is { } meld)
+        {
+            if (!alone && !await Game(() => MelderFees.Covered(meld)))
+                return Reason.NoGil;
+            feed.Broadcast(Messages.Melding(meld.Slot));
+            if (!await Attach(meld, stop))
+                return Reason.Failed;
+            result.Count++;
+            await Game(() => feed.SetBis(bis.Message()));
+        }
+        return null;
+    }
+
+    private static async Task<bool> Attach(Meld meld, CancellationToken stop)
     {
         var before = await Game(() => Melded(meld.Slot));
-        if (!await Game(() => MeldWindow.PickPiece(meld)) || !await Until(() => MeldWindow.Settled && MeldWindow.PiecePicked(meld), Step))
+        if (!await Game(() => MeldWindow.PickPiece(meld)) || !await Until(() => MeldWindow.Settled && MeldWindow.PiecePicked(meld), Step, stop))
             return false;
-        await Task.Delay(Pause);
-        if (!await Game(() => MeldWindow.PickMateria(meld)) || !await Until(() => MeldWindow.Asking && MeldWindow.MateriaPicked(meld), Step))
+        await Task.Delay(Pause, stop);
+        if (!await Game(() => MeldWindow.PickMateria(meld)) || !await Until(() => MeldWindow.Asking && MeldWindow.MateriaPicked(meld), Step, stop))
             return false;
-        await Task.Delay(Pause);
+        await Task.Delay(Pause, stop);
         if (!await Game(() => MeldWindow.Confirm(meld)))
             return false;
-        if (!await Until(() => Melded(meld.Slot) > before && !Services.Condition[ConditionFlag.MeldingMateria], Work))
+        var accepted = false;
+        var done = await Until(() =>
+        {
+            accepted = accepted || MeldWindow.Accept();
+            return Melded(meld.Slot) > before && !Services.Condition[ConditionFlag.MeldingMateria];
+        }, Work, stop);
+        if (!done || !await Until(() => MeldWindow.Settled && !MeldWindow.Asking, Step, stop))
             return false;
-        if (!await Until(() => MeldWindow.Settled && !MeldWindow.Asking, Step))
-            return false;
-        await Task.Delay(Pause);
+        await Task.Delay(Pause, stop);
         return true;
     }
 
     private static int Melded(int slot) => Gear.Melded().GetValueOrDefault(slot)?.Count ?? 0;
 
-    private Meld? Next() => Pending().FirstOrDefault(m => MeldWindow.Has(m.Materia));
+    private Meld? Next(bool alone) => Pending().FirstOrDefault(m => m.Alone == alone && MeldWindow.Has(m.Materia));
 
     // Every meld the set still wants on a worn piece that has a free guaranteed slot.
     private List<Meld> Pending()
@@ -144,6 +204,8 @@ internal sealed class Materia(Configuration config, BestInSlot bis)
         var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
         var equipped = Gear.Ids();
         var melded = Gear.Melded();
+        var unlocked = MeldWindow.Unlocked;
+        var crafter = Crafter.Level();
         foreach (var (slot, piece) in wanted.OrderBy(w => w.Key))
         {
             if (equipped.GetValueOrDefault(slot) != piece.Item || items.GetRowOrDefault(piece.Item) is not { } item)
@@ -152,17 +214,19 @@ internal sealed class Materia(Configuration config, BestInSlot bis)
             var left = piece.Melds.ToList();
             if (now.Any(id => !left.Remove(id)))
                 continue;
-            pending.AddRange(left.Take(Math.Max(0, item.MateriaSlotCount - now.Count)).Select(id => new Meld(slot, piece.Item, id)));
+            var alone = MeldPlan.Alone(unlocked, crafter, item.LevelEquip);
+            pending.AddRange(left.Take(Math.Max(0, item.MateriaSlotCount - now.Count)).Select(id => new Meld(slot, piece.Item, id, alone)));
         }
         return pending;
     }
 
-    private async Task<string?> Run(Func<Task<string?>> job)
+    private async Task<string?> Run(Func<Task<string?>> job, bool owner = false)
     {
-        if (!config.AllowPhoneMateria)
+        if (!owner && !config.AllowPhoneMateria)
             return Reason.Disabled;
         if (Interlocked.Exchange(ref running, 1) == 1)
             return Reason.Busy;
+        owned = owner;
         try
         {
             return await job();
@@ -170,21 +234,6 @@ internal sealed class Materia(Configuration config, BestInSlot bis)
         finally
         {
             Volatile.Write(ref running, 0);
-        }
-    }
-
-    private static Task<T> Game<T>(Func<T> read) => Services.Framework.RunOnFrameworkThread(read);
-
-    private static Task Game(Action act) => Services.Framework.RunOnFrameworkThread(act);
-
-    private static async Task<bool> Until(Func<bool> done, TimeSpan limit)
-    {
-        for (var until = DateTime.UtcNow + limit; ; await Task.Delay(Interval))
-        {
-            if (await Game(done))
-                return true;
-            if (DateTime.UtcNow >= until)
-                return false;
         }
     }
 }

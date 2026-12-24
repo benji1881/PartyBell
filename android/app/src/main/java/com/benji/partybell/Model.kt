@@ -283,6 +283,9 @@ data class GearPiece(
 
 data class Currency(val id: Long, val name: String, val count: Long)
 
+val Profile.key: String
+    get() = "$name@$world"
+
 data class Profile(
     val name: String,
     val world: String,

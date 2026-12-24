@@ -162,6 +162,8 @@ internal fun UpgradesHeader(set: BisSet, character: Profile?) {
                 color = AppColors.muted,
                 fontSize = 13.sp,
             )
+            val travelling by PartyState.travelling.collectAsStateWithLifecycle()
+            if (travelling) Text("Travelling to the melder…", color = AppColors.muted, fontSize = 13.sp)
         }
         if (set.meldPieces().any { it.kind == MeldKind.Meld }) {
             Spacer(Modifier.width(8.dp))

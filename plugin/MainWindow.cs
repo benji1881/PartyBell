@@ -86,6 +86,7 @@ internal sealed class MainWindow : Window
         Toggle("Allow accepting duties from phones", config.AllowPhoneDuty, on => config.AllowPhoneDuty = on);
         Toggle("Allow posting listings from phones", config.AllowPhoneRecruit, on => config.AllowPhoneRecruit = on);
         Toggle("Allow melding and extracting materia from phones", config.AllowPhoneMateria, on => config.AllowPhoneMateria = on);
+        Toggle("Let phones send this character to a materia melder", config.AllowPhoneTravel, on => config.AllowPhoneTravel = on);
 
         ImGui.Separator();
         DrawPhones();

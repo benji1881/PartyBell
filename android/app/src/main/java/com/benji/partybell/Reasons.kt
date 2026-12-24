@@ -11,6 +11,9 @@ object Reasons {
     const val OFFLINE = "offline"
 
     const val NOTHING = "nothing"
+    const val NEEDS_MELDER = "needs melder"
+    const val STOPPED = "stopped"
+    const val BUSY = "busy"
 
     private const val DISABLED = "disabled"
     private const val NOT_READY = "not ready"
@@ -125,6 +128,14 @@ object Reasons {
 
     fun meld(code: String) = when (code) {
         NOTHING -> "Nothing to meld into the gear you're wearing"
+        NEEDS_MELDER -> "Some pieces need a materia melder"
+        STOPPED -> "Melding stopped"
+        "melder locked" -> "You haven't unlocked materia melders in the game"
+        "no gil" -> "Not enough gil for the materia melder"
+        "no lifestream" -> "The Lifestream plugin isn't installed"
+        "no vnavmesh" -> "The vnavmesh plugin isn't installed"
+        "no melder" -> "No materia melder near an aetheryte you've attuned to"
+        "unreachable" -> "Couldn't get to the materia melder"
         else -> materia(code)
     }
 

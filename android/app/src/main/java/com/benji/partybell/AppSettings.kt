@@ -23,6 +23,7 @@ enum class NotifyKind(val key: String, val label: String, val default: Boolean) 
 class AppSettings(context: Context) {
     companion object {
         private const val GIL = "1"
+        private const val MELD_TOWN = "meld_town_"
         private val pairingsFlow = MutableStateFlow(0)
         val pairings: StateFlow<Int> = pairingsFlow.asStateFlow()
     }
@@ -100,6 +101,14 @@ class AppSettings(context: Context) {
     var character: String
         get() = prefs.getString("character", "").orEmpty()
         set(value) = prefs.edit { putString("character", value) }
+
+    var meldTravel: Boolean
+        get() = prefs.getBoolean("meld_travel", true)
+        set(value) = prefs.edit { putBoolean("meld_travel", value) }
+
+    fun meldTown(character: String): Int = prefs.getInt(MELD_TOWN + character, 0)
+
+    fun setMeldTown(character: String, town: Int) = prefs.edit { putInt(MELD_TOWN + character, town) }
 
     var developer: Boolean
         get() = prefs.getBoolean("developer", false)

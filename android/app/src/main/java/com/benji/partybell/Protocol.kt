@@ -77,17 +77,28 @@ data class Extracted(override val ok: Boolean, override val reason: String, over
         }
 }
 
-data class Melded(override val ok: Boolean, override val reason: String, override val error: String, val count: Int, val skipped: Int) : Reply {
+data class Melded(override val ok: Boolean, override val reason: String, override val error: String, val count: Int, val skipped: Int, val pieces: Int = 0, val closest: Boolean = false) : Reply {
     val text: String
+        get() = if (closest) "$outcome. Went to the closest city" else outcome
+
+    private val outcome: String
         get() = when {
+            reason == Reasons.NEEDS_MELDER && pieces > 0 -> (if (count > 0) "Melded $count materia. " else "") + if (pieces == 1) "1 piece needs a materia melder" else "$pieces pieces need a materia melder"
             !ok && reason == Reasons.NOTHING && skipped > 0 -> "The materia to meld isn't in your inventory"
             !ok -> problem(Reasons::meld)
+            reason.isNotEmpty() -> "Melded $count materia. ${Reasons.meld(reason)}"
             skipped > 0 -> "Melded $count materia, $skipped still to meld"
             else -> "Melded $count materia"
         }
 }
 
 data class Melding(val slot: Int) : Incoming
+
+data class MeldRun(val on: Boolean, val travelling: Boolean) : Incoming
+
+data class MelderTown(val id: Int, val name: String)
+
+data class Melders(val towns: List<MelderTown>) : Incoming
 
 data object Bye : Incoming
 
@@ -127,8 +138,10 @@ object Protocol {
             "bis" -> BisUpdate(Bis(json.optString("link").takeIf { !json.isNull("link") }, json.optJSONObject("set")?.let(::bis), json.optBoolean("failed")))
             "bislinked" -> BisLinked(json.optBoolean("ok"), json.optString("reason"), error(json), objects(json, "choices").map { BisChoice(it.optString("name"), it.optString("link"), it.optDouble("gcd"), bisStats(it)) })
             "extracted" -> Extracted(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"))
-            "melded" -> Melded(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"), json.optInt("skipped"))
+            "melded" -> Melded(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"), json.optInt("skipped"), json.optInt("pieces"), json.optBoolean("closest"))
+            "melders" -> Melders(objects(json, "towns").map { MelderTown(it.optInt("id"), it.optString("name")) })
             "melding" -> Melding(json.optInt("slot"))
+            "meldrun" -> MeldRun(json.optBoolean("on"), json.optBoolean("travelling"))
             "bye" -> Bye
             else -> item(json)?.let(::Live)
         }
@@ -208,8 +221,18 @@ object Protocol {
         .put("type", "extract")
         .toString()
 
-    fun meld(): String = JSONObject()
+    fun meld(town: Int, travel: Boolean): String = JSONObject()
         .put("type", "meld")
+        .apply { if (town != 0) put("town", town) }
+        .put("travel", travel)
+        .toString()
+
+    fun melders(): String = JSONObject()
+        .put("type", "melders")
+        .toString()
+
+    fun stopMeld(): String = JSONObject()
+        .put("type", "stopmeld")
         .toString()
 
     fun open(id: String): String = JSONObject()

@@ -38,11 +38,11 @@ internal sealed class GameErrors
     });
 
     // For requests that only succeed once the game has confirmed them.
-    public async Task<Outcome> Explain(Func<Task<string?>> request)
+    public async Task<Outcome> Explain(Func<Task<string?>> request, string? only = null)
     {
         var start = DateTime.UtcNow;
         var reason = await request();
-        var error = reason == null ? "" : Since(start);
+        var error = reason == null || (only != null && reason != only) ? "" : Since(start);
         return error.Length == 0 ? new Outcome(reason) : new Outcome(Reason.Game, error);
     }
 

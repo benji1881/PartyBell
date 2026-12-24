@@ -29,6 +29,8 @@ object DemoData {
 
     val clients = listOf(GameClient("", 1, "Aria Vale@$WORLD"), GameClient("", 2, "Bram Holt@$WORLD"), GameClient("", 3, ""))
 
+    val melders = listOf(MelderTown(1, "Harbor Town"), MelderTown(2, "Forest Town"), MelderTown(3, "Desert Town"))
+
     val friends = Friends(
         loaded = true,
         list = listOf(

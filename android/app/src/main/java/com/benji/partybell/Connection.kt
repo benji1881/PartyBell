@@ -323,7 +323,7 @@ class Connection(private val context: Context, private val settings: AppSettings
                 if (!missingIcons.isNullOrEmpty()) PartyState.sender?.invoke(Protocol.itemIcons(missingIcons))
                 if (message != null) {
                     PartyState.apply(message)
-                    if (message is CharacterUpdate) message.profile?.let { settings.character = "${it.name}@${it.world}" }
+                    if (message is CharacterUpdate) message.profile?.let { settings.character = it.key }
                     if (message is Live) notifier.notify(message.item)
                     if (message is History && message.reset) notifier.clearChat(message.all)
                     if (message is Answered) notifier.answered(message)

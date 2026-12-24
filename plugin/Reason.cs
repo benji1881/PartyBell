@@ -35,4 +35,12 @@ internal static class Reason
     public const string Locked = "locked";
     public const string BagsFull = "bags full";
     public const string Nothing = "nothing";
+    public const string NeedsMelder = "needs melder";
+    public const string MelderLocked = "melder locked";
+    public const string NoGil = "no gil";
+    public const string NoLifestream = "no lifestream";
+    public const string NoNavmesh = "no vnavmesh";
+    public const string NoMelder = "no melder";
+    public const string Unreachable = "unreachable";
+    public const string Stopped = "stopped";
 }

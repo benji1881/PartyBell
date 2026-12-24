@@ -101,4 +101,54 @@ class ProtocolTest {
     fun readsThePieceBeingMelded() {
         assertEquals(Melding(7), Protocol.parse("""{"type":"melding","slot":7}"""))
     }
+
+    @Test
+    fun readsTheTripToTheMelder() {
+        assertEquals(MeldRun(true, true), Protocol.parse("""{"type":"meldrun","on":true,"travelling":true}"""))
+        assertEquals(MeldRun(false, false), Protocol.parse("""{"type":"meldrun","on":false,"travelling":false}"""))
+    }
+
+    @Test
+    fun asksToMeldAtAPickedCity() {
+        val picked = JSONObject(Protocol.meld(131, false))
+        assertEquals("meld", picked.getString("type"))
+        assertEquals(131, picked.getInt("town"))
+        assertEquals(false, picked.getBoolean("travel"))
+        val closest = JSONObject(Protocol.meld(0, true))
+        assertEquals(false, closest.has("town"))
+        assertEquals(true, closest.getBoolean("travel"))
+    }
+
+    @Test
+    fun readsTheCitiesWithAMelder() {
+        assertEquals("melders", JSONObject(Protocol.melders()).getString("type"))
+        assertEquals(Melders(listOf(MelderTown(129, "Harbor Town"), MelderTown(131, "Desert Town"))), Protocol.parse("""{"type":"melders","towns":[{"id":129,"name":"Harbor Town"},{"id":131,"name":"Desert Town"}]}"""))
+        assertEquals(Melders(emptyList()), Protocol.parse("""{"type":"melders","towns":[]}"""))
+    }
+
+    @Test
+    fun saysWhenTheMeldWentToTheClosestCity() {
+        fun text(json: String) = (Protocol.parse(json) as Melded).text
+        assertEquals("Melded 5 materia. Went to the closest city", text("""{"type":"melded","ok":true,"count":5,"skipped":0,"closest":true}"""))
+        assertEquals("Melded 5 materia", text("""{"type":"melded","ok":true,"count":5,"skipped":0,"closest":false}"""))
+    }
+
+    @Test
+    fun asksToStopMelding() {
+        assertEquals("stopmeld", JSONObject(Protocol.stopMeld()).getString("type"))
+    }
+
+    @Test
+    fun saysWhyTheMelderWasNotVisited() {
+        fun text(json: String) = (Protocol.parse(json) as Melded).text
+
+        assertEquals("3 pieces need a materia melder", text("""{"type":"melded","ok":false,"reason":"needs melder","count":0,"skipped":5,"pieces":3}"""))
+        assertEquals("Melded 2 materia. 1 piece needs a materia melder", text("""{"type":"melded","ok":false,"reason":"needs melder","count":2,"skipped":1,"pieces":1}"""))
+        assertEquals("Not enough gil for the materia melder", text("""{"type":"melded","ok":false,"reason":"no gil","count":0,"skipped":2,"pieces":2}"""))
+        assertEquals("The Lifestream plugin isn't installed", text("""{"type":"melded","ok":false,"reason":"no lifestream","count":0,"skipped":2,"pieces":2}"""))
+        assertEquals("Melding stopped", text("""{"type":"melded","ok":false,"reason":"stopped","count":0,"skipped":2}"""))
+        assertEquals("Melded 1 materia. Melding stopped", text("""{"type":"melded","ok":true,"reason":"stopped","count":1,"skipped":2}"""))
+        assertEquals("Melded 4 materia. Not enough gil for the materia melder", text("""{"type":"melded","ok":true,"reason":"no gil","count":4,"skipped":2,"pieces":1}"""))
+        assertEquals("Melded 4 materia. 1 piece needs a materia melder", text("""{"type":"melded","ok":true,"reason":"needs melder","count":4,"skipped":2,"pieces":1}"""))
+    }
 }

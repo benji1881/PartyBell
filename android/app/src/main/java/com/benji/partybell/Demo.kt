@@ -75,7 +75,9 @@ object Demo {
         "finder" -> listOf(Finding(true, "", ""), ListingsUpdate(DemoData.listings(json.optInt("category"), System.currentTimeMillis()).let { if (loggedIn()) it else it.copy(list = emptyList()) }))
         "friendsrefresh" -> listOf(Refreshing(true, "", ""), FriendsUpdate(if (loggedIn()) DemoData.friends else Friends(loaded = true)))
         "extract" -> extracted()
-        "meld" -> meldRun(PartyState.bis.value)
+        "meld" -> listOf(MeldRun(true, false)) + meldRun(PartyState.bis.value)
+        "stopmeld" -> meldStopped()
+        "melders" -> listOf(Melders(if (loggedIn()) DemoData.melders else emptyList()))
         "readycheck" -> listOf(ReadyStarted(false, "", UNAVAILABLE))
         "answer" -> listOf(Answered(json.optBoolean("ready"), false, "", UNAVAILABLE))
         "duty" -> listOf(DutyReply(json.optString("action"), false, "", UNAVAILABLE))
@@ -94,6 +96,11 @@ object Demo {
         val me = PartyState.character.value
         val echo = ChatItem(me?.name.orEmpty(), me?.job.orEmpty(), me?.role ?: 0, json.optString("text"), channel, true, System.currentTimeMillis())
         return listOf(Said(json.optLong("id"), true, "", ""), Live(echo))
+    }
+
+    private fun meldStopped(): List<Incoming> {
+        handler.removeCallbacksAndMessages(null)
+        return listOf(Melded(false, Reasons.STOPPED, "", 0, 0))
     }
 
     private fun extracted(): List<Incoming> {
