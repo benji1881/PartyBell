@@ -107,14 +107,13 @@ object Demo {
 internal fun meldRun(bis: Bis): List<Incoming> {
     var set = bis.set ?: return listOf(Melded(false, Reasons.NOTHING, "", 0, 0))
     val steps = mutableListOf<Incoming>()
-    set.slots.filter { it.done }.forEach { slot ->
-        val melds = slot.changes().mapNotNull { it.bis }.take((slot.bis.size - slot.now.size).coerceAtLeast(0))
-        if (melds.isNotEmpty()) steps += Melding(slot.slot)
-        melds.forEach { meld ->
-            set = set.copy(slots = set.slots.map { if (it.slot == slot.slot) it.copy(now = it.now + meld) else it })
+    set.meldPieces().filter { it.kind == MeldKind.Meld }.forEach { piece ->
+        steps += Melding(piece.slot)
+        piece.left.forEach { meld ->
+            set = set.copy(slots = set.slots.map { if (it.slot == piece.slot) it.copy(now = it.now + meld) else it })
             steps += BisUpdate(bis.copy(set = set))
         }
     }
     val count = steps.count { it is BisUpdate }
-    return steps + Melded(count > 0, if (count > 0) "" else Reasons.NOTHING, "", count, set.meldPieces().sumOf { it.left.size })
+    return steps + Melded(count > 0, if (count > 0) "" else Reasons.NOTHING, "", count, set.meldPieces().sumOf { it.missing })
 }

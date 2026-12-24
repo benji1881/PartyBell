@@ -64,7 +64,7 @@ private fun ChipTag(chip: MeldChip) {
 }
 
 @Composable
-private fun Tag(text: String, color: Color, fill: Color = Color.Transparent, dashed: Boolean = false) {
+internal fun Tag(text: String, color: Color, fill: Color = Color.Transparent, dashed: Boolean = false) {
     Text(
         text,
         color = color,

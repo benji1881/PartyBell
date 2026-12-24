@@ -93,15 +93,15 @@ private fun ThreeColumns(character: Profile?, bis: Bis, picked: List<Long>, ring
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Weapons.forEach { WeaponTile(it, character, bis, onSlot, Modifier.weight(1f)) }
             }
-            Card(if (set == null) Modifier.weight(1f) else Modifier) {
-                Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
+            Card(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null })
                 }
             }
             Repairs(character)
             if (set != null) {
                 StatsCard(set)
-                SetCard(set, Modifier.weight(1f))
+                SetCard(set)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(SIDE).fillMaxHeight()) {
@@ -126,19 +126,19 @@ private fun TwoColumns(character: Profile?, bis: Bis, picked: List<Long>, ring: 
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
                 CharacterCard { ProfileBlock(character, Modifier.fillMaxWidth()) }
-                Card(if (set == null) Modifier.weight(1f) else Modifier) {
-                    Box(if (set == null) Modifier.weight(1f).fillMaxWidth() else Modifier, contentAlignment = Alignment.Center) {
+                Card(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         GearRings(character, ring, bis = bis, onBis = onBis.takeIf { character != null })
                     }
                 }
                 Repairs(character)
                 if (set != null) {
                     StatsCard(set)
-                    SetCard(set, Modifier.weight(1f))
+                    SetCard(set)
                 }
             }
         }
-        UpgradesCard(bis, character, Modifier, onLink, columns = 2)
+        UpgradesCard(bis, character, Modifier, onLink)
     }
 }
 

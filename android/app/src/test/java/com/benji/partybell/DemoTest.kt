@@ -31,7 +31,7 @@ class DemoTest {
     fun demoSetHasSeveralPiecesToMeld() {
         val pieces = DemoData.bis.set?.meldPieces().orEmpty()
 
-        assertTrue(pieces.size > 3)
+        assertTrue(pieces.count { it.kind == MeldKind.Meld } > 3)
         assertTrue(meldRun(DemoData.bis).count { it is BisUpdate } > 3)
     }
 }

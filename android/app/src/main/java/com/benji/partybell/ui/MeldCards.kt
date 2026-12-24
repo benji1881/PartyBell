@@ -13,14 +13,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,17 +41,22 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.benji.partybell.BisMeld
 import com.benji.partybell.BisSet
+import com.benji.partybell.MeldKind
 import com.benji.partybell.MeldPiece
 import com.benji.partybell.PartyState
+import com.benji.partybell.Profile
 import com.benji.partybell.meldPieces
-import com.benji.partybell.toUnmeld
 
 private const val SLIDE_MS = 250
 private const val CLOSE_MS = 200
@@ -62,43 +66,45 @@ private val Socket = 26.dp
 private val Ring = 1.5.dp
 private val Progress = 3.dp
 private val Gap = 6.dp
+private const val SOCKETS_PER_ROW = 3
 
 @Composable
-internal fun StillToMeld(set: BisSet, modifier: Modifier = Modifier, tiles: Boolean = false) {
+internal fun MeldCards(set: BisSet, character: Profile?, tile: Color) {
     val pieces = set.meldPieces()
-    val unmeld = set.toUnmeld()
     val melding by PartyState.melding.collectAsStateWithLifecycle()
     var kept by remember { mutableStateOf(pieces) }
+    var kinds by remember { mutableStateOf(emptyMap<Int, MeldKind>()) }
     val live = pieces.map { it.slot }.toSet()
-    val cards = (pieces + kept.filter { k -> k.slot !in live && set.slots.any { it.slot == k.slot && it.name == k.name } }.map { it.finished() }).sortedBy { it.slot }
-    SideEffect { kept = cards }
-    val left = pieces.sumOf { it.left.size }
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CardTitle(if (left == 0) "Still to meld" else "Still to meld · $left", Modifier.weight(1f))
-            if (left > 0) MeldAllButton()
-        }
-        Column(if (tiles) Modifier.weight(1f).verticalScroll(rememberScrollState()) else Modifier) {
-            cards.forEach { piece ->
-                key(piece.slot) {
-                    val shown = piece.slot in live
-                    MeldCard(piece, shown, shown && piece.slot == melding, if (tiles) AppColors.background else AppColors.card) {
-                        kept = kept.filterNot { it.slot == piece.slot }
-                    }
+    val all = pieces + kept.filter { k -> k.slot !in live && set.slots.any { it.slot == k.slot && it.name == k.name } }
+    val first = all.associate { it.slot to (kinds[it.slot] ?: it.kind) }
+    val cards = all.sortedWith(compareBy({ first[it.slot] }, { it.slot }))
+    SideEffect {
+        kept = cards
+        kinds = first
+    }
+    Column {
+        cards.forEach { piece ->
+            key(piece.slot) {
+                val shown = piece.slot in live
+                MeldCard(piece, minOf(piece.level, character?.piece(piece.slot)?.level ?: 0), shown, shown && piece.kind == MeldKind.Meld && piece.slot == melding, tile) {
+                    kept = kept.filterNot { it.slot == piece.slot }
                 }
             }
-            if (cards.isEmpty() && unmeld.isEmpty()) {
-                Text("Nothing left to meld", color = AppColors.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
-            }
         }
-        if (unmeld.isNotEmpty()) {
-            Text("Unmeld · " + unmeld.joinToString(", ") { "${short(it.meld)} ×${it.count}" }, color = AppColors.muted, fontSize = 12.sp, modifier = Modifier.padding(top = Gap))
+        if (cards.isEmpty()) {
+            Text("Nothing left to meld", color = AppColors.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
         }
     }
 }
 
+private fun MeldPiece.detail(worn: Int) = when (kind) {
+    MeldKind.Meld -> "Meld " + left.joinToString(" · ") { short(it) }
+    MeldKind.Fix -> wrong.mapNotNull { chip -> chip.now?.let { now -> chip.bis?.let { "${short(now)} → ${short(it)}" } ?: "Remove ${short(now)}" } }.joinToString(" · ")
+    MeldKind.Get -> "$worn → $level"
+}
+
 @Composable
-private fun MeldCard(piece: MeldPiece, shown: Boolean, active: Boolean, color: Color, onGone: () -> Unit) {
+private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolean, color: Color, onGone: () -> Unit) {
     val state = remember { MutableTransitionState(true) }
     state.targetState = shown
     LaunchedEffect(state.isIdle, state.currentState) { if (state.isIdle && !state.currentState) onGone() }
@@ -107,11 +113,21 @@ private fun MeldCard(piece: MeldPiece, shown: Boolean, active: Boolean, color: C
         exit = slideOutHorizontally(tween(SLIDE_MS)) { it } + fadeOut(tween(SLIDE_MS)) + shrinkVertically(tween(CLOSE_MS, delayMillis = SLIDE_MS)),
     ) {
         val accent = AppColors.accent
-        val filled by animateFloatAsState(piece.melded.size.toFloat() / piece.sockets, label = "melded")
+        val view = if (shown) piece else piece.finished()
+        val filled by animateFloatAsState(view.melded.size.toFloat() / view.sockets.coerceAtLeast(1), label = "melded")
+        val tag = piece.kind.takeIf { shown && it != MeldKind.Meld }
         val subtitle = when {
-            piece.left.isEmpty() -> "Melded"
             active -> "Melding…"
-            else -> piece.left.joinToString(" · ") { short(it) }
+            shown -> piece.detail(worn)
+            piece.kind == MeldKind.Get -> "Equipped"
+            piece.missing > 0 -> "Melded"
+            else -> piece.detail(worn)
+        }
+        val gain = if (tag != null && piece.gain > 0) percent(piece.gain) else null
+        val kind = when (tag) {
+            MeldKind.Fix -> "wrong materia"
+            MeldKind.Get -> "not worn yet"
+            else -> null
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -125,30 +141,52 @@ private fun MeldCard(piece: MeldPiece, shown: Boolean, active: Boolean, color: C
                     drawContent()
                     if (active) drawRect(accent, Offset(0f, size.height - Progress.toPx()), Size(size.width * filled, Progress.toPx()))
                 }
-                .clearAndSetSemantics { contentDescription = "${piece.name}, $subtitle" }
+                .clearAndSetSemantics { contentDescription = listOfNotNull(piece.name, kind, subtitle, gain).joinToString(", ") }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             ItemIcon(piece.icon, piece.name, PieceIcon)
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(piece.name, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = if (active) accent else AppColors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    when (tag) {
+                        MeldKind.Fix -> Tag("FIX", AppColors.red, AppColors.red.copy(alpha = TINT))
+                        MeldKind.Get -> Tag("GET", AppColors.muted, AppColors.line)
+                        else -> Unit
+                    }
+                    Text(subtitle, color = if (active) accent else AppColors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (gain != null) {
+                        Text(
+                            buildAnnotatedString {
+                                append("· ")
+                                withStyle(SpanStyle(color = accent)) { append(gain) }
+                            },
+                            color = AppColors.muted,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
-            Sockets(piece, active)
+            Sockets(view, active)
         }
     }
 }
 
 @Composable
 private fun Sockets(piece: MeldPiece, active: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        piece.melded.forEach {
-            Box(Modifier.border(Ring, AppColors.accent, CircleShape)) { ItemIcon(it.icon, it.name, Socket) }
-        }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), maxItemsInEachRow = SOCKETS_PER_ROW) {
+        piece.melded.forEach { FilledSocket(it, AppColors.accent) }
+        piece.wrong.mapNotNull { it.now }.forEach { FilledSocket(it, AppColors.red) }
         repeat(piece.left.size) {
             if (active && it == 0) CircularProgressIndicator(Modifier.size(Socket), color = AppColors.accent, strokeWidth = 2.5.dp, trackColor = AppColors.line)
             else EmptySocket()
         }
     }
+}
+
+@Composable
+private fun FilledSocket(meld: BisMeld, ring: Color) {
+    Box(Modifier.border(Ring, ring, CircleShape)) { ItemIcon(meld.icon, meld.name, Socket) }
 }
 
 @Composable

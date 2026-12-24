@@ -50,8 +50,9 @@ private fun StatRow(stat: BisStat) {
 }
 
 @Composable
-internal fun SetCard(set: BisSet, modifier: Modifier) {
-    Card(modifier) {
+internal fun SetCard(set: BisSet) {
+    if (set.food == null && set.gcd <= 0) return
+    Card {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             set.food?.let { food ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).background(AppColors.background, BoxShape).padding(10.dp)) {
@@ -70,12 +71,11 @@ internal fun SetCard(set: BisSet, modifier: Modifier) {
                 }
             }
         }
-        StillToMeld(set, Modifier.weight(1f), tiles = true)
     }
 }
 
 @Composable
-internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onLink: () -> Unit, columns: Int = 1) {
+internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onLink: () -> Unit) {
     val set = bis.set
     Card(modifier) {
         if (set == null) {
@@ -90,7 +90,7 @@ internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onL
             return@Card
         }
         UpgradesHeader(set, character)
-        UpgradeRows(set, character, columns)
+        MeldCards(set, character, AppColors.background)
         Spacer(Modifier.weight(1f))
         Divider()
         LinkRow(set, bis.site, onLink)

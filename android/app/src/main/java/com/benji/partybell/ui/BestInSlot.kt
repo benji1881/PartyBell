@@ -53,8 +53,9 @@ import com.benji.partybell.BisSlot
 import com.benji.partybell.GearPiece
 import com.benji.partybell.ItemIcons
 import com.benji.partybell.PartyState
+import com.benji.partybell.MeldKind
 import com.benji.partybell.Profile
-import com.benji.partybell.changes
+import com.benji.partybell.meldPieces
 import java.util.Locale
 
 private const val COUNTED_SLOTS = 12
@@ -71,8 +72,6 @@ internal const val UPGRADE = "Upgrade"
 private val RowIcon = 36.dp
 
 internal fun BisSet.gain(character: Profile?, slot: BisSlot) = (slot.level - (character?.piece(slot.slot)?.level ?: 0)).coerceAtLeast(0)
-
-internal fun BisSet.upgrades() = slots.filter { !it.done }
 
 internal fun BisSet.levelGain(character: Profile?) =
     slots.filter { !it.done }.sumOf { gain(character, it) * if (it.slot == MAIN_HAND && slot(OFF_HAND) == null) 2 else 1 } / COUNTED_SLOTS
@@ -154,68 +153,24 @@ internal fun ItemIcon(icon: Long, name: String, size: Dp) {
 @Composable
 internal fun UpgradesHeader(set: BisSet, character: Profile?) {
     val left = set.left()
-    Column {
-        Text(if (left == 0) "Full BiS" else "${pieceCount(left)} from BiS", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text)
-        val gain = set.levelGain(character)
-        Text(
-            listOfNotNull(character?.jobName, if (gain > 0) "Full BiS adds +$gain item level" else null, if (set.gain > 0) "≈ ${percent(set.gain)} damage" else null).joinToString(" · "),
-            color = AppColors.muted,
-            fontSize = 13.sp,
-        )
-    }
-}
-
-@Composable
-internal fun UpgradeRows(set: BisSet, character: Profile?, columns: Int = 1) {
-    val get = set.upgrades()
-    val fix = set.slots.filter { it.done && it.changes().isNotEmpty() }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (get.isNotEmpty()) CardTitle("Pieces to get · ${get.size}")
-        Grid(get, columns) { slot ->
-            val gain = set.gain(character, slot)
-            UpgradeRow(slot, "${slotLabel(slot)} · ${slot.level - gain} → ${slot.level}") {
-                if (slot.gain > 0) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Gain(percent(slot.gain))
-                        Text("+$gain ilvl", color = AppColors.muted, fontSize = 11.sp)
-                    }
-                } else Gain("+$gain")
-            }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(if (left == 0) "Best-in-Slot" else "Best-in-Slot ($left missing)", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val gain = set.levelGain(character)
+            Text(
+                listOfNotNull(character?.jobName, if (gain > 0) "Full BiS adds +$gain item level" else null, if (set.gain > 0) "≈ ${percent(set.gain)} damage" else null).joinToString(" · "),
+                color = AppColors.muted,
+                fontSize = 13.sp,
+            )
         }
-        if (fix.isNotEmpty()) CardTitle("Melds to fix · ${fix.size}", Modifier.padding(top = 8.dp))
-        Grid(fix, columns) { UpgradeRow(it, slotLabel(it)) { if (it.gain > 0) Gain(percent(it.gain)) } }
-    }
-}
-
-@Composable
-private fun Grid(slots: List<BisSlot>, columns: Int, row: @Composable (BisSlot) -> Unit) {
-    slots.chunked(columns).forEach { line ->
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            line.forEach { Box(Modifier.weight(1f)) { row(it) } }
-            repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+        if (set.meldPieces().any { it.kind == MeldKind.Meld }) {
+            Spacer(Modifier.width(8.dp))
+            MeldAllButton()
         }
     }
 }
 
-private fun percent(gain: Double) = "+" + String.format(Locale.ROOT, "%.1f", gain) + "%"
-
-private fun slotLabel(slot: BisSlot) = AllSlots.firstOrNull { it.index == slot.slot }?.label.orEmpty()
-
-@Composable
-private fun UpgradeRow(slot: BisSlot, detail: String, end: @Composable () -> Unit) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ItemIcon(slot.icon, slot.name, RowIcon)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(slot.name, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(detail, color = AppColors.muted, fontSize = 12.sp, maxLines = 1)
-            }
-            end()
-        }
-        SlotMelds(slot, Modifier.padding(start = RowIcon + 12.dp, top = 3.dp))
-    }
-}
+internal fun percent(gain: Double) = "+" + String.format(Locale.ROOT, "%.1f", gain) + "%"
 
 @Composable
 private fun Gain(text: String) {
@@ -241,9 +196,8 @@ internal fun UpgradesSheet(set: BisSet, site: String, character: Profile?, onCha
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
             UpgradesHeader(set, character)
-            Spacer(Modifier.height(12.dp))
-            UpgradeRows(set, character)
-            StillToMeld(set, Modifier.padding(top = 14.dp))
+            Spacer(Modifier.height(6.dp))
+            MeldCards(set, character, AppColors.card)
             Divider(Modifier.padding(vertical = 14.dp))
             LinkRow(set, site, onChange)
         }
