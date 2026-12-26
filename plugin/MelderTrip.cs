@@ -73,7 +73,7 @@ internal static class MelderTrip
         var until = DateTime.UtcNow + Walk;
         for (var walk = 0; walk < Walks && !await Game(() => MelderNpc.InRange(npcs)); walk++)
         {
-            if (!await Game(() => Navmesh.MoveCloseTo(melder.Position, Range)))
+            if (!await Game(() => Navmesh.MoveTo(melder.Position)))
                 continue;
             var still = 0;
             if (!await Until(() => (still = Navmesh.Moving == true ? 0 : still + 1) >= StillPolls, until - DateTime.UtcNow, stop))
@@ -115,14 +115,10 @@ internal static class MelderTrip
 
     private static async Task Halt()
     {
-        var pathfinding = await Game(() =>
+        await Game(() =>
         {
-            var pending = Navmesh.Pathfinding;
             Navmesh.Stop();
             Lifestream.Abort();
-            return pending;
         });
-        if (pathfinding && await Until(() => !Navmesh.Pathfinding, Step))
-            await Game(Navmesh.Stop);
     }
 }

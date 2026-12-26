@@ -25,7 +25,7 @@ internal static class CommandTexts
         Reason.MelderLocked => "You haven't unlocked materia melders.",
         Reason.NoGil => "Not enough gil for the materia melder.",
         Reason.NoLifestream => "The Lifestream plugin isn't installed.",
-        Reason.NoNavmesh => "The vnavmesh plugin isn't installed.",
+        Reason.NoNavmesh => "The MappingTheRealm plugin isn't installed.",
         Reason.NoMelder => "No materia melder near an aetheryte you've attuned to.",
         Reason.Unreachable => "Couldn't get to the materia melder.",
         _ => "Melding failed.",

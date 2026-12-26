@@ -133,7 +133,7 @@ object Reasons {
         "melder locked" -> "You haven't unlocked materia melders in the game"
         "no gil" -> "Not enough gil for the materia melder"
         "no lifestream" -> "The Lifestream plugin isn't installed"
-        "no vnavmesh" -> "The vnavmesh plugin isn't installed"
+        "no vnavmesh" -> "The MappingTheRealm plugin isn't installed"
         "no melder" -> "No materia melder near an aetheryte you've attuned to"
         "unreachable" -> "Couldn't get to the materia melder"
         else -> materia(code)

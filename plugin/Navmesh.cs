@@ -1,27 +1,28 @@
 using System.Numerics;
+using System.Threading.Tasks;
 
 namespace PartyBell;
 
-// Walks the character through the vnavmesh plugin.
+// Walks the character through the MappingTheRealm plugin.
 internal static class Navmesh
 {
-    private const string ReadyGate = "vnavmesh.Nav.IsReady";
-    private const string BuildGate = "vnavmesh.Nav.BuildProgress";
-    private const string MoveGate = "vnavmesh.SimpleMove.PathfindAndMoveCloseTo";
-    private const string PathfindGate = "vnavmesh.SimpleMove.PathfindInProgress";
-    private const string RunningGate = "vnavmesh.Path.IsRunning";
-    private const string StopGate = "vnavmesh.Path.Stop";
+    private const string ReadyGate = "MappingTheRealm.IsReady";
+    private const string MeshGate = "MappingTheRealm.GetMeshStatus";
+    private const string MoveGate = "MappingTheRealm.MoveTo";
+    private const string PathingGate = "MappingTheRealm.IsPathing";
+    private const string StopGate = "MappingTheRealm.Stop";
 
-    public static bool Ready => Ipc.Ask<bool>(ReadyGate) == true;
+    public static bool Ready => Ipc.Ask<bool>(ReadyGate) == true && !Building;
 
-    public static bool Building => Ipc.Ask<float>(BuildGate) >= 0;
+    public static bool Building => Ipc.Ask<(uint Territory, bool Ground, bool Flight, bool Jumps, bool Building, float Progress)>(MeshGate)?.Building == true;
 
-    public static bool Pathfinding => Ipc.Ask<bool>(PathfindGate) == true;
+    public static bool? Moving => Ipc.Ask<bool>(PathingGate);
 
-    public static bool? Moving => Ipc.Ask<bool>(PathfindGate) is { } pathfinding && Ipc.Ask<bool>(RunningGate) is { } running ? pathfinding || running : null;
-
-    public static bool MoveCloseTo(Vector3 place, float range) =>
-        Ipc.Try(() => Services.PluginInterface.GetIpcSubscriber<Vector3, bool, float, bool>(MoveGate).InvokeFunc(place, false, range)) == true;
+    public static bool MoveTo(Vector3 place) => Ipc.Try(() =>
+    {
+        Services.PluginInterface.GetIpcSubscriber<Vector3, bool, Task>(MoveGate).InvokeFunc(place, false).ContinueWith(move => move.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        return true;
+    }) == true;
 
     public static void Stop() => Ipc.Tell(StopGate);
 }
