@@ -26,7 +26,6 @@ internal sealed unsafe class ReadyCheck : IDisposable
     private DateTime startedAt;
     private DateTime resultUntil;
     private bool shown;
-    private bool answerable;
     private ReadyCheckStatus own;
 
     public ReadyCheck(Feed feed, Configuration config, PartyTracker tracker)
@@ -86,7 +85,7 @@ internal sealed unsafe class ReadyCheck : IDisposable
         }
 
         var status = OwnStatus();
-        if (status == own && answerable == config.AllowPhoneReadyCheck)
+        if (status == own)
             return;
         if (own == ReadyCheckStatus.AwaitingResponse && status is ReadyCheckStatus.Ready or ReadyCheckStatus.NotReady)
             feed.Broadcast(Messages.Answered(status == ReadyCheckStatus.Ready, new Outcome(null)));
@@ -104,9 +103,9 @@ internal sealed unsafe class ReadyCheck : IDisposable
         feed.Broadcast(Messages.Dismiss(AlertKind.ReadyCheck));
     }
 
-    public Task<string?> Answer(bool ready) => PhoneGate.Run(config.AllowPhoneReadyCheck, () => Click(ready), () => !running || OwnStatus() != ReadyCheckStatus.AwaitingResponse);
+    public Task<string?> Answer(bool ready) => PhoneGate.Run(() => Click(ready), () => !running || OwnStatus() != ReadyCheckStatus.AwaitingResponse);
 
-    public Task<string?> Start() => PhoneGate.Run(config.AllowPhoneStartReadyCheck, Begin, () => started || running);
+    public Task<string?> Start() => PhoneGate.Run(Begin, () => started || running);
 
     private void OnStart(AgentReadyCheck* agent)
     {
@@ -171,8 +170,7 @@ internal sealed unsafe class ReadyCheck : IDisposable
             ReadyCheckStatus.NotReady => ReadyCheckView.NotReady,
             _ => ReadyCheckView.Waiting,
         };
-        answerable = config.AllowPhoneReadyCheck;
-        Show(new ReadyCheckView(state, Unix(startedAt + CheckTime), answerable, 0, []));
+        Show(new ReadyCheckView(state, Unix(startedAt + CheckTime), true, 0, []));
     }
 
     private void Show(ReadyCheckView view)

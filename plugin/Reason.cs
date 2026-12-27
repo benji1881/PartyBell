@@ -3,7 +3,6 @@ namespace PartyBell;
 // Why a phone request failed. The app turns each code into text, so keep these in step with Reasons.kt.
 internal static class Reason
 {
-    public const string Disabled = "disabled";
     public const string NotReady = "not ready";
     public const string InDuty = "in duty";
     public const string WindowOpen = "window open";

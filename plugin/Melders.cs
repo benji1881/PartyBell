@@ -40,7 +40,7 @@ internal static unsafe class Melders
         foreach (var territory in territories)
         {
             var objects = Objects(territory.Bg.ExtractText());
-            var melders = objects.Where(o => o.Object is LayerCommon.ENPCInstanceObject npc && npcs.Contains(npc.ParentData.ParentData.BaseId)).Select(Position).ToList();
+            var melders = objects.Where(o => o.Object is LayerCommon.ENPCInstanceObject npc && npcs.Contains(npc.ParentData.ParentData.BaseId)).Select(o => MelderNpc.Front(Position(o), o.Transform.Rotation.Y)).ToList();
             if (melders.Count == 0)
                 continue;
             var routes = new List<Melder>();

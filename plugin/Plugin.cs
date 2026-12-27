@@ -43,14 +43,14 @@ public sealed class Plugin : IDalamudPlugin
         config.Set(() => { });
 
         readyCheck = new ReadyCheck(feed, config, tracker);
-        queue = new DutyQueue(feed, config);
+        queue = new DutyQueue(feed);
         finder = new PartyFinder(feed, config, tracker);
         var errors = new GameErrors();
-        var sender = new ChatSender(config, tracker, errors);
+        var sender = new ChatSender(tracker, errors);
         bis = new BestInSlot(config);
         materia = new Materia(config, bis, feed);
         autoMeld = new AutoMeld(bis, materia);
-        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(config, tracker), finder, queue, bis, materia, errors);
+        server = new PhoneServer(feed, config, sender, readyCheck, new Inviter(tracker), finder, queue, bis, materia, errors);
         chat = new ChatRelay(config, feed, tracker, sender, errors);
         window = new MainWindow(config, server, feed);
         windows.AddWindow(window);
@@ -107,7 +107,6 @@ public sealed class Plugin : IDalamudPlugin
         if (now < nextRead)
             return;
         nextRead = now + ReadInterval;
-        materia.Enforce();
         finder.Update(now);
         server.Character = Services.PlayerState.IsLoaded && Services.PlayerState.HomeWorld.ValueNullable is { } world
             ? $"{Services.PlayerState.CharacterName}@{world.Name.ExtractText()}"

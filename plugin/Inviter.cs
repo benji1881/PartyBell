@@ -3,9 +3,9 @@ using FFXIVClientStructs.FFXIV.Client.UI.Info;
 
 namespace PartyBell;
 
-internal sealed class Inviter(Configuration config, PartyTracker tracker)
+internal sealed class Inviter(PartyTracker tracker)
 {
-    public Task<string?> Send(Invite invite) => PhoneGate.Run(config.AllowPhoneInvite, () => Post(invite));
+    public Task<string?> Send(Invite invite) => PhoneGate.Run(() => Post(invite));
 
     private unsafe string? Post(Invite invite)
     {

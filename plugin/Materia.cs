@@ -29,7 +29,6 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
 
     private int running;
     private CancellationTokenSource? stopping;
-    private volatile bool away;
     private volatile bool owned;
     private volatile bool crafters = true;
 
@@ -112,20 +111,25 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         return run != null;
     }
 
-    public void Enforce()
+    private uint Town(uint asked)
     {
-        if (!owned && (!config.AllowPhoneMateria || (away && !config.AllowPhoneTravel)))
-            Stop();
+        var character = Services.PlayerState.ContentId;
+        var kept = config.MelderTowns.GetValueOrDefault(character);
+        if (owned)
+            return kept;
+        if (kept != asked)
+            config.SetMelderTown(character, asked);
+        return asked;
     }
 
     private void Publish(bool on, bool travelling)
     {
-        away = travelling;
         feed.SetMeldRun(Messages.MeldRun(on, travelling));
     }
 
     private async Task<string?> MeldAll(MateriaResult result, MeldRequest request, CancellationToken stop)
     {
+        var town = await Game(() => Town(request.Town));
         if (await Game(GameState.Busy))
             return Reason.NotReady;
         crafters = request.Crafters;
@@ -145,8 +149,8 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
             return null;
         result.Pieces = left.Select(m => m.Slot).Distinct().Count();
         await Until(() => !GameState.Busy(), Step, stop);
-        return await Game(() => MelderTrip.Blocked(request.Travel && (owned || config.AllowPhoneTravel)))
-            ?? await MelderTrip.Go(left, request.Town, result, travelling => Publish(true, travelling), stop)
+        return await Game(() => MelderTrip.Blocked(request.Travel))
+            ?? await MelderTrip.Go(left, town, result, travelling => Publish(true, travelling), stop)
             ?? await Attach(false, result, stop);
     }
 
@@ -294,8 +298,6 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
 
     private async Task<string?> Run(Func<Task<string?>> job, bool owner = false)
     {
-        if (!owner && !config.AllowPhoneMateria)
-            return Reason.Disabled;
         if (Interlocked.Exchange(ref running, 1) == 1)
             return Reason.Busy;
         owned = owner;

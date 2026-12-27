@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace PartyBell;
 
-internal sealed partial class ChatSender(Configuration config, PartyTracker tracker, GameErrors errors)
+internal sealed partial class ChatSender(PartyTracker tracker, GameErrors errors)
 {
     public const string Party = "party";
     public const string Alliance = "alliance";
@@ -78,8 +78,6 @@ internal sealed partial class ChatSender(Configuration config, PartyTracker trac
 
     private string? Refusal(string? prefix, string text)
     {
-        if (!config.AllowPhoneChat)
-            return Reason.Disabled;
         if (prefix == null || text.Length == 0 || text.Any(char.IsControl))
             return Reason.Invalid;
         if (text.StartsWith('/'))

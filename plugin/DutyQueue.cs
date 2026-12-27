@@ -7,7 +7,7 @@ using Sheets = Lumina.Excel.Sheets;
 
 namespace PartyBell;
 
-internal sealed unsafe class DutyQueue(Feed feed, Configuration config)
+internal sealed unsafe class DutyQueue(Feed feed)
 {
     private const string Fallback = "Duty";
     private const string Confirm = "ContentsFinderConfirm";
@@ -27,7 +27,7 @@ internal sealed unsafe class DutyQueue(Feed feed, Configuration config)
     {
         var finder = ContentsFinder.Instance();
         var ready = finder != null && finder->QueueInfo.QueueState == ContentsFinderQueueState.Ready;
-        feed.SetQueue(Messages.QueueStatus(QueueStatus.Read(config.AllowPhoneDuty)));
+        feed.SetQueue(Messages.QueueStatus(QueueStatus.Read(true)));
         if (ready == popped)
             return;
         popped = ready;
@@ -37,7 +37,7 @@ internal sealed unsafe class DutyQueue(Feed feed, Configuration config)
             feed.Broadcast(Messages.Dismiss(AlertKind.Queue));
     }
 
-    public Task<string?> Act(string action) => PhoneGate.Run(config.AllowPhoneDuty, () => Run(action), () => Done(action));
+    public Task<string?> Act(string action) => PhoneGate.Run(() => Run(action), () => Done(action));
 
     private static string? Run(string action)
     {

@@ -78,15 +78,6 @@ internal sealed class MainWindow : Window
         Toggle("Send tells", config.SendTells, on => config.SendTells = on);
         Toggle("Send Free Company chat", config.SendFreeCompanyChat, on => config.SendFreeCompanyChat = on);
         Toggle("Send friend list", config.SendFriends, on => config.SendFriends = on);
-        Toggle("Allow writing from phones", config.AllowPhoneChat, on => config.AllowPhoneChat = on);
-        Toggle("Allow answering ready checks from phones", config.AllowPhoneReadyCheck, on => config.AllowPhoneReadyCheck = on);
-        Toggle("Allow starting ready checks from phones", config.AllowPhoneStartReadyCheck, on => config.AllowPhoneStartReadyCheck = on);
-        Toggle("Allow party invites from phones", config.AllowPhoneInvite, on => config.AllowPhoneInvite = on);
-        Toggle("Allow joining listings from phones", config.AllowPhoneJoin, on => config.AllowPhoneJoin = on);
-        Toggle("Allow accepting duties from phones", config.AllowPhoneDuty, on => config.AllowPhoneDuty = on);
-        Toggle("Allow posting listings from phones", config.AllowPhoneRecruit, on => config.AllowPhoneRecruit = on);
-        Toggle("Allow melding and extracting materia from phones", config.AllowPhoneMateria, on => config.AllowPhoneMateria = on);
-        Toggle("Let phones send this character to a materia melder", config.AllowPhoneTravel, on => config.AllowPhoneTravel = on);
 
         ImGui.Separator();
         DrawPhones();

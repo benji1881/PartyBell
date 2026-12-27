@@ -41,7 +41,7 @@ internal sealed unsafe class PartyFinder : IDisposable
     {
         this.feed = feed;
         this.config = config;
-        recruiter = new Recruiter(feed, config, tracker);
+        recruiter = new Recruiter(feed, tracker);
         Services.PartyFinderGui.ReceiveListing += OnListing;
         try
         {
@@ -64,7 +64,7 @@ internal sealed unsafe class PartyFinder : IDisposable
 
     public Task<string?> Open(OpenListing open) => Services.Framework.RunOnFrameworkThread(() => window.Open(open.Id));
 
-    public Task<string?> Join(JoinListing join) => PhoneGate.Run(config.AllowPhoneJoin, () => window.Join(join.Id));
+    public Task<string?> Join(JoinListing join) => PhoneGate.Run(() => window.Join(join.Id));
 
     public Task<string?> Recruit(Recruit recruit) => recruiter.Start(recruit);
 

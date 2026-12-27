@@ -12,6 +12,21 @@ namespace PartyBell;
 internal static unsafe class MelderNpc
 {
     private const byte Talk = 1;
+    private const int Meld = 0;
+    private const float Gap = 1.5f;
+    private static readonly string[] Menus = ["SelectString", "SelectIconString"];
+
+    public static bool Asking => Menus.Any(Addons.Open);
+
+    public static bool Answer()
+    {
+        var menu = Menus.FirstOrDefault(Addons.Open);
+        if (menu != null)
+            Addons.Fire(Addons.Ready(menu), Meld);
+        return menu != null;
+    }
+
+    public static Vector3 Front(Vector3 at, float turn) => at + new Vector3(float.Sin(turn), 0, float.Cos(turn)) * Gap;
 
     public static bool InRange(HashSet<uint> npcs)
     {
@@ -23,7 +38,7 @@ internal static unsafe class MelderNpc
     public static Vector3? Place(HashSet<uint> npcs)
     {
         var npc = Find(npcs);
-        return npc == null ? null : npc->Position;
+        return npc == null ? null : Front(npc->Position, npc->Rotation);
     }
 
     public static bool Interact(HashSet<uint> npcs)

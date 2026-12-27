@@ -21,8 +21,8 @@ internal static class MelderTrip
     private static readonly TimeSpan Open = TimeSpan.FromSeconds(10);
     private static readonly string[] Windows = ["SelectString", "SelectIconString", "SelectYesno", "Talk", "MateriaAttach", "MateriaAttachDialog"];
 
-    public static string? Blocked(bool allowed) =>
-        !allowed ? Reason.NeedsMelder
+    public static string? Blocked(bool asked) =>
+        !asked ? Reason.NeedsMelder
         : !ExtractWindow.Unlocked ? Reason.MelderLocked
         : Lifestream.Busy is not { } teleporting ? Reason.NoLifestream
         : Navmesh.Moving is not { } walking ? Reason.NoNavmesh
@@ -111,7 +111,7 @@ internal static class MelderTrip
     {
         if (!await Until(() => !GameState.Busy(), Step, stop) || !await Game(() => MelderNpc.Interact(npcs)))
             return Reason.Unreachable;
-        if (await Until(() => MeldWindow.Settled, Open, stop))
+        if (await Until(() => MeldWindow.Settled || MelderNpc.Asking, Open, stop) && (await Game(() => MeldWindow.Settled) || (await Game(MelderNpc.Answer) && await Until(() => MeldWindow.Settled, Open, stop))))
             return null;
         await Game(() => Services.Log.Warning($"The materia melder's window did not open. Open windows: {string.Join(", ", Windows.Where(Addons.Open))}"));
         return Reason.NoWindow;

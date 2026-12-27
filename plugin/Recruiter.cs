@@ -14,7 +14,7 @@ using Sheets = Lumina.Excel.Sheets;
 namespace PartyBell;
 
 // Posts a Party Finder listing for the phone by filling in and sending the game's recruitment window.
-internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTracker tracker)
+internal sealed unsafe class Recruiter(Feed feed, PartyTracker tracker)
 {
     private const string Finder = "LookingForGroup";
     private const string Criteria = "LookingForGroupCondition";
@@ -38,7 +38,7 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
     private bool open;
     private bool? shown;
 
-    public Task<string?> Start(Recruit recruit) => PhoneGate.Run(config.AllowPhoneRecruit, () => Begin(recruit));
+    public Task<string?> Start(Recruit recruit) => PhoneGate.Run(() => Begin(recruit));
 
     public void Update()
     {
@@ -46,11 +46,10 @@ internal sealed unsafe class Recruiter(Feed feed, Configuration config, PartyTra
         if (can && !open)
             duties = RecruitDuties.Read();
         open = can;
-        var show = open && config.AllowPhoneRecruit;
-        if (show == shown)
+        if (open == shown)
             return;
-        shown = show;
-        feed.SetRecruit(Messages.Recruit(show, show ? duties : []));
+        shown = open;
+        feed.SetRecruit(Messages.Recruit(open, open ? duties : []));
     }
 
     public void Step(DateTime now)

@@ -10,20 +10,12 @@ public sealed class Configuration : IPluginConfiguration
     public int Version { get; set; }
     public int Port { get; set; } = 4747;
     public bool SendChat { get; set; } = true;
-    public bool AllowPhoneChat { get; set; } = true;
-    public bool AllowPhoneReadyCheck { get; set; } = true;
     public bool SendTells { get; set; } = true;
     public bool SendFreeCompanyChat { get; set; } = true;
     public bool SendFriends { get; set; } = true;
-    public bool AllowPhoneInvite { get; set; } = true;
-    public bool AllowPhoneJoin { get; set; } = true;
-    public bool AllowPhoneDuty { get; set; } = true;
-    public bool AllowPhoneRecruit { get; set; } = true;
-    public bool AllowPhoneStartReadyCheck { get; set; } = true;
-    public bool AllowPhoneMateria { get; set; } = true;
-    public bool AllowPhoneTravel { get; set; }
     public List<PairedPhone> Phones { get; set; } = [];
     public Dictionary<uint, string> BestInSlot { get; set; } = [];
+    public Dictionary<ulong, uint> MelderTowns { get; set; } = [];
 
     private readonly object gate = new();
     private bool restart;
@@ -41,6 +33,8 @@ public sealed class Configuration : IPluginConfiguration
             sets[job] = id;
         BestInSlot = sets;
     });
+
+    public void SetMelderTown(ulong character, uint town) => Change(() => MelderTowns = new Dictionary<ulong, uint>(MelderTowns) { [character] = town });
 
     public void Set(Action change) => Change(change);
 
@@ -73,20 +67,12 @@ public sealed class Configuration : IPluginConfiguration
         var port = Port;
         Phones = saved.Phones.Select(p => phones.FirstOrDefault(o => o.Id == p.Id && o.Secret == p.Secret) ?? p).ToList();
         BestInSlot = saved.BestInSlot;
+        MelderTowns = saved.MelderTowns;
         Port = saved.Port;
         SendChat = saved.SendChat;
         SendTells = saved.SendTells;
         SendFreeCompanyChat = saved.SendFreeCompanyChat;
         SendFriends = saved.SendFriends;
-        AllowPhoneChat = saved.AllowPhoneChat;
-        AllowPhoneReadyCheck = saved.AllowPhoneReadyCheck;
-        AllowPhoneStartReadyCheck = saved.AllowPhoneStartReadyCheck;
-        AllowPhoneInvite = saved.AllowPhoneInvite;
-        AllowPhoneJoin = saved.AllowPhoneJoin;
-        AllowPhoneDuty = saved.AllowPhoneDuty;
-        AllowPhoneRecruit = saved.AllowPhoneRecruit;
-        AllowPhoneMateria = saved.AllowPhoneMateria;
-        AllowPhoneTravel = saved.AllowPhoneTravel;
         return port != Port || phones.Any(p => !Phones.Contains(p));
     }
 
