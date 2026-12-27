@@ -47,7 +47,7 @@ object DemoData {
             name = "Demo set",
             slots = pieces.map { (slot, name) ->
                 val (now, best) = melds[slot] ?: (full to full)
-                if (slot == LEGS) BisSlot(slot, "New leg piece", LEVEL, 0, false, emptyList(), full, gain = 0.6, held = HELD_PIECE) else BisSlot(slot, name, LEVEL, 0, true, now, best)
+                if (slot == LEGS) BisSlot(slot, "New leg piece", LEVEL, 0, false, emptyList(), full, gain = 0.6, held = HELD_ARMORY) else BisSlot(slot, name, LEVEL, 0, true, now, best)
             },
             food = BisItem("Demo meal", 0),
             gcd = 2.5,

@@ -145,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         queue.Update();
+        Storage.Watch();
         if (now >= nextFriends)
         {
             nextFriends = now + FriendInterval;

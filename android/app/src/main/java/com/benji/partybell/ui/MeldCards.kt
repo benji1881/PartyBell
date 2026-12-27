@@ -52,8 +52,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.benji.partybell.BisMeld
 import com.benji.partybell.BisSet
+import com.benji.partybell.HELD_ARMORY
 import com.benji.partybell.HELD_COFFER
-import com.benji.partybell.HELD_PIECE
+import com.benji.partybell.HELD_INVENTORY
+import com.benji.partybell.HELD_RETAINER
+import com.benji.partybell.HELD_SADDLEBAG
 import com.benji.partybell.MeldKind
 import com.benji.partybell.MeldPiece
 import com.benji.partybell.PartyState
@@ -100,10 +103,15 @@ internal fun MeldCards(set: BisSet, character: Profile?, tile: Color) {
 }
 
 private fun MeldPiece.where() = when (held) {
-    HELD_PIECE -> "In bags"
+    HELD_ARMORY -> "Armory"
+    HELD_INVENTORY -> "Inventory"
+    HELD_SADDLEBAG -> "Saddlebag"
+    HELD_RETAINER -> "Retainer"
     HELD_COFFER -> "Coffer"
     else -> null
 }
+
+private fun MeldPiece.away() = held == HELD_SADDLEBAG || held == HELD_RETAINER
 
 private fun MeldPiece.detail(worn: Int) = when (kind) {
     MeldKind.Meld -> "Meld " + left.joinToString(" · ") { short(it) }
@@ -158,7 +166,7 @@ private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolea
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     when (tag) {
                         MeldKind.Fix -> Tag("FIX", AppColors.red, AppColors.red.copy(alpha = TINT))
-                        MeldKind.Get -> piece.where()?.let { Tag(it.uppercase(), accent, accent.copy(alpha = TINT)) } ?: Tag("GET", AppColors.muted, AppColors.line)
+                        MeldKind.Get -> piece.where()?.let { place -> (if (piece.away()) AppColors.yellow else accent).let { Tag(place.uppercase(), it, it.copy(alpha = TINT)) } } ?: Tag("GET", AppColors.muted, AppColors.line)
                         else -> Unit
                     }
                     Text(subtitle, color = if (active) accent else AppColors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))

@@ -99,9 +99,9 @@ class ProtocolTest {
 
     @Test
     fun readsWhereAPieceThatIsNotWornLies() {
-        val slots = (Protocol.parse("""{"type":"bis","link":"demo","set":{"name":"Set","slots":[{"slot":3,"held":"bags"},{"slot":4}]}}""") as BisUpdate).bis.set!!.slots
+        val slots = (Protocol.parse("""{"type":"bis","link":"demo","set":{"name":"Set","slots":[{"slot":3,"held":"retainer"},{"slot":4}]}}""") as BisUpdate).bis.set!!.slots
 
-        assertEquals(listOf(HELD_PIECE, ""), slots.map { it.held })
+        assertEquals(listOf(HELD_RETAINER, ""), slots.map { it.held })
     }
 
     @Test
