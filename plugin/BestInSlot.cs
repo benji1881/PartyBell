@@ -9,7 +9,7 @@ using Sheets = Lumina.Excel.Sheets;
 
 namespace PartyBell;
 
-internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis, IReadOnlyList<BisStat> Relic, double Gain);
+internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis, IReadOnlyList<BisStat> Relic, double Gain, string Held);
 
 internal sealed record BisItem(string Name, uint Icon);
 
@@ -123,6 +123,7 @@ internal sealed class BestInSlot(Configuration config)
         var worn = Gear.Stats();
         var now = Damage.Estimate(worn.Values);
         var full = new Dictionary<int, PieceStats>(worn);
+        var stash = new Stash(Bags.Read());
         var slots = new List<BisSlot>();
         foreach (var (slot, piece) in Placed(set.Slots, equipped).OrderBy(s => s.Key))
         {
@@ -136,7 +137,7 @@ internal sealed class BestInSlot(Configuration config)
                 var quality = !item.CanBeHq || high.Contains(slot) != piece.Nq;
                 var name = item.Name.ExtractText() + (wearing && !quality ? piece.Nq ? NqSuffix : HqSuffix : "");
                 var relic = piece.Relic.Select(r => new BisStat(ItemStats.Name(r.Key), r.Value)).ToList();
-                slots.Add(new BisSlot(slot, name, (int)item.LevelItem.RowId, item.Icon, wearing && quality, current, Named(piece.Melds, names), relic, Damage.Gain(now, Damage.Estimate(swapped.Values))));
+                slots.Add(new BisSlot(slot, name, (int)item.LevelItem.RowId, item.Icon, wearing && quality, current, Named(piece.Melds, names), relic, Damage.Gain(now, Damage.Estimate(swapped.Values)), wearing && quality ? Stash.None : stash.Take(slot, piece, item)));
             }
         }
         var food = items.GetRowOrDefault(set.Food) is { } meal ? new BisItem(meal.Name.ExtractText(), meal.Icon) : null;

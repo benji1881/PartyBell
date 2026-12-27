@@ -2,7 +2,8 @@ package com.benji.partybell
 
 // The linked best in slot set for the current job, compared with what is equipped.
 // A relic has no materia, so its picked substats come in relic instead of melds.
-data class BisSlot(val slot: Int, val name: String, val level: Int, val icon: Long, val done: Boolean, val now: List<BisMeld>, val bis: List<BisMeld>, val relic: List<BisStat> = emptyList(), val gain: Double = 0.0)
+// A piece that is not worn can lie in the bags or the armoury chest, or a coffer there can give it.
+data class BisSlot(val slot: Int, val name: String, val level: Int, val icon: Long, val done: Boolean, val now: List<BisMeld>, val bis: List<BisMeld>, val relic: List<BisStat> = emptyList(), val gain: Double = 0.0, val held: String = "")
 
 data class BisItem(val name: String, val icon: Long)
 
@@ -32,5 +33,7 @@ data class Bis(val link: String? = null, val set: BisSet? = null, val failed: Bo
         get() = if (link?.contains(XIVGEAR) == true) XIVGEAR else ETRO
 }
 
+const val HELD_PIECE = "bags"
+const val HELD_COFFER = "coffer"
 private const val XIVGEAR = "xivgear.app"
 private const val ETRO = "etro.gg"

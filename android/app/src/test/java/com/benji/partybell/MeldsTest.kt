@@ -53,6 +53,11 @@ class MeldsTest {
     }
 
     @Test
+    fun pieceThatIsNotWornKeepsWhereItLies() {
+        assertEquals(HELD_COFFER, pieces(BisSlot(6, "Leg piece", 1, 0, false, emptyList(), listOf(crit), held = HELD_COFFER)).single().held)
+    }
+
+    @Test
     fun finishedPieceIsGone() {
         assertTrue(pieces(worn(listOf(det, crit), listOf(crit, det))).isEmpty())
     }
