@@ -98,6 +98,13 @@ class ProtocolTest {
     }
 
     @Test
+    fun readsThePiecesToMeldByPriority() {
+        val update = Protocol.parse("""{"type":"bis","link":null,"set":null,"failed":false,"plan":[{"slot":3,"name":"Coat","level":710,"icon":5,"now":[],"bis":[{"name":"Materia","icon":7,"stat":"Critical Hit","value":54}]}]}""") as BisUpdate
+        assertEquals(listOf(3), update.bis.plan.map { it.slot })
+        assertEquals(MeldKind.Meld, update.bis.shown!!.meldPieces().single().kind)
+    }
+
+    @Test
     fun readsWhereAPieceThatIsNotWornLies() {
         val slots = (Protocol.parse("""{"type":"bis","link":"demo","set":{"name":"Set","slots":[{"slot":3,"held":"retainer"},{"slot":4}]}}""") as BisUpdate).bis.set!!.slots
 

@@ -234,7 +234,7 @@ class Connection(private val context: Context, private val settings: AppSettings
     }
 
     private fun icons(profile: Profile, bis: Bis) =
-        ItemIcons.missing(context, profile.gear.map { it.icon }.toSet() + bis.set?.icons.orEmpty())
+        ItemIcons.missing(context, profile.gear.map { it.icon }.toSet() + bis.shown?.icons.orEmpty())
 
     private fun versionStatus(theirs: Int) = if (theirs < Protocol.VERSION) Status.UpdatePlugin else Status.UpdateApp
 

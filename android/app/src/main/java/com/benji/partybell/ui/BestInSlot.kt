@@ -151,11 +151,11 @@ internal fun ItemIcon(icon: Long, name: String, size: Dp) {
 }
 
 @Composable
-internal fun UpgradesHeader(set: BisSet, character: Profile?) {
+internal fun UpgradesHeader(set: BisSet, bis: Bis, character: Profile?) {
     val left = set.left()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(if (left == 0) "Best-in-Slot" else "Best-in-Slot ($left missing)", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (bis.set == null) "Materia" else if (left == 0) "Best-in-Slot" else "Best-in-Slot ($left missing)", fontFamily = Fraunces, fontSize = 22.sp, color = AppColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val gain = set.levelGain(character)
             Text(
                 listOfNotNull(character?.jobName, if (gain > 0) "Full BiS adds +$gain item level" else null, if (set.gain > 0) "≈ ${percent(set.gain)} damage" else null).joinToString(" · "),
@@ -165,7 +165,7 @@ internal fun UpgradesHeader(set: BisSet, character: Profile?) {
             val travelling by PartyState.travelling.collectAsStateWithLifecycle()
             if (travelling) Text("Travelling to the melder…", color = AppColors.muted, fontSize = 13.sp)
         }
-        if (set.meldPieces().any { it.kind == MeldKind.Meld }) {
+        if (bis.plan.isNotEmpty() || set.meldPieces().any { it.kind == MeldKind.Meld }) {
             Spacer(Modifier.width(8.dp))
             MeldAllButton()
         }
@@ -180,28 +180,28 @@ private fun Gain(text: String) {
 }
 
 @Composable
-internal fun LinkRow(set: BisSet, site: String, onChange: () -> Unit) {
+internal fun LinkRow(set: BisSet, bis: Bis, onChange: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("${set.name.ifEmpty { "Gear set" }} · $site", color = AppColors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(if (bis.set == null) "No BiS set" else "${set.name.ifEmpty { "Gear set" }} · ${bis.site}", color = AppColors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Chip("Change link", false, onClick = onChange)
+        Chip(if (bis.set == null) "Add link" else "Change link", false, onClick = onChange)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun UpgradesSheet(set: BisSet, site: String, character: Profile?, onChange: () -> Unit, onDismiss: () -> Unit) {
+internal fun UpgradesSheet(set: BisSet, bis: Bis, character: Profile?, onChange: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = AppColors.background,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
-            UpgradesHeader(set, character)
+            UpgradesHeader(set, bis, character)
             Spacer(Modifier.height(6.dp))
             MeldCards(set, character, AppColors.card)
             Divider(Modifier.padding(vertical = 14.dp))
-            LinkRow(set, site, onChange)
+            LinkRow(set, bis, onChange)
         }
     }
 }

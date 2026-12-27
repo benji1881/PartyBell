@@ -78,7 +78,7 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         }
     });
 
-    // Melds the materia the best in slot set still wants into the pieces already worn, guaranteed slots only.
+    // Melds into the pieces already worn, guaranteed slots only: what the best in slot set wants, and on other pieces whatever adds the most damage.
     public Task<string?> Meld(MateriaResult result, MeldRequest request, bool owner = false) => Run(async () =>
     {
         var stop = (stopping = new CancellationTokenSource()).Token;
@@ -195,7 +195,7 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
 
     private Meld? Next(bool alone) => Pending().FirstOrDefault(m => m.Alone == alone && MeldWindow.Has(m.Materia));
 
-    // Every meld the set still wants on a worn piece that has a free guaranteed slot.
+    // Every meld still to do on a worn piece that has a free guaranteed slot.
     private List<Meld> Pending()
     {
         var pending = new List<Meld>();
@@ -204,18 +204,18 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
         var equipped = Gear.Ids();
         var melded = Gear.Melded();
+        var loose = Loose.Picks(wanted);
         var unlocked = MeldWindow.Unlocked;
         var crafter = Crafter.Level();
-        foreach (var (slot, piece) in wanted.OrderBy(w => w.Key))
+        foreach (var (slot, id) in equipped.OrderBy(e => e.Key))
         {
-            if (equipped.GetValueOrDefault(slot) != piece.Item || items.GetRowOrDefault(piece.Item) is not { } item)
+            if (items.GetRowOrDefault(id) is not { } item)
                 continue;
-            var now = melded.GetValueOrDefault(slot) ?? [];
-            var left = piece.Melds.ToList();
-            if (now.Any(id => !left.Remove(id)))
-                continue;
+            var left = wanted.GetValueOrDefault(slot) is { } piece && piece.Item == id
+                ? MeldPlan.Left(piece.Melds, melded.GetValueOrDefault(slot) ?? [], item.MateriaSlotCount)
+                : loose.GetValueOrDefault(slot) ?? [];
             var alone = MeldPlan.Alone(unlocked, crafter, item.LevelEquip);
-            pending.AddRange(left.Take(Math.Max(0, item.MateriaSlotCount - now.Count)).Select(id => new Meld(slot, piece.Item, id, alone)));
+            pending.AddRange(left.Select(materia => new Meld(slot, id, materia, alone)));
         }
         return pending;
     }

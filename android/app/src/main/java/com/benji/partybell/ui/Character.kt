@@ -165,7 +165,7 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
         }
     }
 
-    val onBis = { if (bis.set != null) upgrades = true else linking = true }
+    val onBis = { if (bis.shown != null) upgrades = true else linking = true }
     CompositionLocalProvider(LocalCharacterSettings provides settings) { Column(Modifier.fillMaxSize()) {
         Header("Character", onSettings) { StatusLine(status) }
         when {
@@ -193,8 +193,9 @@ fun CharacterScreen(settings: AppSettings, onSettings: () -> Unit, wide: Boolean
     val piece = current?.piece(slot)
     val info = AllSlots.firstOrNull { it.index == slot }
     if (tabletop == null && piece != null && info != null) GearSheet(piece, info, bis.set?.slot(info.index), onDismiss = { slot = null })
-    val set = bis.set
-    if (upgrades && set != null) UpgradesSheet(set, bis.site, current, onChange = { upgrades = false; linking = true }, onDismiss = { upgrades = false })
+    val set = bis.shown
+    LaunchedEffect(set == null) { if (set == null) upgrades = false }
+    if (upgrades && set != null) UpgradesSheet(set, bis, current, onChange = { upgrades = false; linking = true }, onDismiss = { upgrades = false })
     if (linking && current != null) LinkSheet(current.jobName, bis.link, onDismiss = { linking = false })
     if (choices.isNotEmpty()) SetPickSheet(choices, onDismiss = PartyState::clearBisChoices)
 }

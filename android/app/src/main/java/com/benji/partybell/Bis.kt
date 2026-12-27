@@ -28,9 +28,13 @@ data class BisSet(
     fun slot(slot: Int) = slots.firstOrNull { it.slot == slot }
 }
 
-data class Bis(val link: String? = null, val set: BisSet? = null, val failed: Boolean = false) {
+// plan holds the worn pieces the set does not cover that have materia to meld by priority.
+data class Bis(val link: String? = null, val set: BisSet? = null, val failed: Boolean = false, val plan: List<BisSlot> = emptyList()) {
     val site: String
         get() = if (link?.contains(XIVGEAR) == true) XIVGEAR else ETRO
+
+    val shown: BisSet?
+        get() = set ?: plan.takeIf { it.isNotEmpty() }?.let { BisSet("", it, null, 0.0, emptyList()) }
 }
 
 const val HELD_ARMORY = "armory"

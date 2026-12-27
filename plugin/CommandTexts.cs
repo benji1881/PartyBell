@@ -6,7 +6,7 @@ internal static class CommandTexts
     public const string Tag = "PartyBell";
     public const string Help = "Open PartyBell. /partybell automeld melds all best-in-slot materia, /partybell stop stops melding.";
     public const string Usage = "Usage: /partybell, /partybell automeld, /partybell stop";
-    public const string NoSet = "No best-in-slot set yet. Open the Character tab in the app once.";
+    public const string NoSet = "The best-in-slot set could not be read. Open the Character tab in the app once.";
     public const string NoRun = "No meld is running.";
 
     public static string Melded(string? reason, int count, int skipped) =>

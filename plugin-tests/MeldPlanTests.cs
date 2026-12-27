@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace PartyBell;
@@ -26,6 +28,21 @@ public sealed class MeldPlanTests
     [Fact]
     public void OnlyAsManyMeldsAsThereIsMateriaCount() =>
         Assert.Equal([5u, 5u, 7u], MeldPlan.Held([5u, 5u, 5u, 7u, 9u], id => id, id => id == 5 ? 2 : id == 7 ? 3 : 0));
+
+    [Fact]
+    public void APieceGetsWhatTheSetStillWantsInItsFreeSlots() => Assert.Equal([7u], MeldPlan.Left([5u, 7u, 9u], [5u], 2));
+
+    [Fact]
+    public void APieceWithOtherMateriaGetsNothing() => Assert.Empty(MeldPlan.Left([5u, 7u], [9u], 2));
+
+    [Fact]
+    public void FreeSlotsTakeWhatAddsTheMostUntilNothingAddsMore()
+    {
+        var left = new Dictionary<uint, int> { [5] = 1, [7] = 2 };
+        Assert.Equal([7u, 5u], MeldPlan.Fill(3, [5u, 7u], left, picked => Math.Min(picked.Count(id => id == 7), 1) * 10 + picked.Count(id => id == 5)));
+        Assert.Equal(0, left[5]);
+        Assert.Equal(1, left[7]);
+    }
 
     [Fact]
     public void NoMeldsCostNothing() => Assert.Equal(0, MeldPlan.Fee([], Fees));

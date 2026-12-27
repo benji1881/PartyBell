@@ -135,7 +135,7 @@ object Protocol {
             "duty" -> DutyReply(json.optString("action"), json.optBoolean("ok"), json.optString("reason"), error(json))
             "recruit" -> RecruitUpdate(recruit(json))
             "recruiting" -> Recruiting(json.optBoolean("ok"), json.optString("reason"), error(json))
-            "bis" -> BisUpdate(Bis(json.optString("link").takeIf { !json.isNull("link") }, json.optJSONObject("set")?.let(::bis), json.optBoolean("failed")))
+            "bis" -> BisUpdate(Bis(json.optString("link").takeIf { !json.isNull("link") }, json.optJSONObject("set")?.let(::bis), json.optBoolean("failed"), objects(json, "plan").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), true, melds(it, "now"), melds(it, "bis")) }))
             "bislinked" -> BisLinked(json.optBoolean("ok"), json.optString("reason"), error(json), objects(json, "choices").map { BisChoice(it.optString("name"), it.optString("link"), it.optDouble("gcd"), bisStats(it)) })
             "extracted" -> Extracted(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"))
             "melded" -> Melded(json.optBoolean("ok"), json.optString("reason"), error(json), json.optInt("count"), json.optInt("skipped"), json.optInt("pieces"), json.optBoolean("closest"))

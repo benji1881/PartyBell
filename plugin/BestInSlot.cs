@@ -15,6 +15,8 @@ internal sealed record BisItem(string Name, uint Icon);
 
 internal sealed record BisStat(string Name, int Value);
 
+internal sealed record BisPlan(int Slot, string Name, int Level, uint Icon, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis);
+
 internal sealed record BisView(string Name, IReadOnlyList<BisSlot> Slots, BisItem? Food, double Gcd, IReadOnlyList<BisStat> Stats, double Gain);
 
 // Keeps a best in slot set per job and compares it with what is equipped.
@@ -26,6 +28,7 @@ internal sealed class BestInSlot(Configuration config)
     private const string NqSuffix = " (NQ)";
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
     private static readonly int[] Rings = [11, 12];
+    private static readonly Dictionary<int, BisPiece> NoSet = [];
 
     private readonly ConcurrentDictionary<string, GearSet> sets = new();
     private readonly ConcurrentDictionary<string, DateTime> loading = new();
@@ -71,25 +74,31 @@ internal sealed class BestInSlot(Configuration config)
 
     public string Message()
     {
-        if (!Services.PlayerState.IsLoaded || !config.BestInSlot.TryGetValue(Services.PlayerState.ClassJob.RowId, out var id))
+        if (!Services.PlayerState.IsLoaded)
             return Messages.Bis(null, null);
+        if (!config.BestInSlot.TryGetValue(Services.PlayerState.ClassJob.RowId, out var id))
+            return Messages.Bis(null, null, false, Plan(NoSet));
         if (sets.TryGetValue(id, out var set))
-            return Messages.Bis(GearSets.Link(id), View(set));
+            return Messages.Bis(GearSets.Link(id), View(set), false, Plan(Placed(set.Slots, Gear.Ids())));
         if (DateTime.UtcNow >= loading.GetValueOrDefault(id))
             _ = Load(id);
         return Messages.Bis(GearSets.Link(id), null, failed.ContainsKey(id));
     }
 
-    // The pieces of the current job's set by the slot they belong in. Runs on the game thread.
-    public IReadOnlyDictionary<int, BisPiece>? Wanted() =>
-        Services.PlayerState.IsLoaded && config.BestInSlot.TryGetValue(Services.PlayerState.ClassJob.RowId, out var id) && sets.TryGetValue(id, out var set)
-            ? Placed(set.Slots, Gear.Ids())
-            : null;
+    // The pieces of the current job's set by the slot they belong in, none without a set, null while the set is not read. Runs on the game thread.
+    public IReadOnlyDictionary<int, BisPiece>? Wanted()
+    {
+        if (!Services.PlayerState.IsLoaded)
+            return null;
+        if (!config.BestInSlot.TryGetValue(Services.PlayerState.ClassJob.RowId, out var id))
+            return NoSet;
+        return sets.TryGetValue(id, out var set) ? Placed(set.Slots, Gear.Ids()) : null;
+    }
 
     public async Task<bool> Ready()
     {
         var id = await Services.Framework.RunOnFrameworkThread(() => Services.PlayerState.IsLoaded ? config.BestInSlot.GetValueOrDefault(Services.PlayerState.ClassJob.RowId) : null);
-        return id != null && (sets.ContainsKey(id) || await Load(id) != null);
+        return id == null || sets.ContainsKey(id) || await Load(id) != null;
     }
 
     private async Task<GearSet?> Load(string id)
@@ -112,6 +121,24 @@ internal sealed class BestInSlot(Configuration config)
     }
 
     private Task Save(uint job, string? id) => Services.Framework.RunOnFrameworkThread(() => config.SetBestInSlot(job, id));
+
+    private static List<BisPlan> Plan(IReadOnlyDictionary<int, BisPiece> wanted)
+    {
+        var items = Services.DataManager.GetExcelSheet<Sheets.Item>();
+        var equipped = Gear.Ids();
+        var melded = Gear.Melded();
+        var names = Melds.Names;
+        var plan = new List<BisPlan>();
+        foreach (var (slot, picks) in Loose.Picks(wanted).OrderBy(p => p.Key))
+        {
+            if (items.GetRowOrDefault(equipped[slot]) is { } item)
+            {
+                var now = melded.GetValueOrDefault(slot) ?? [];
+                plan.Add(new BisPlan(slot, item.Name.ExtractText(), (int)item.LevelItem.RowId, item.Icon, Named(now, names), Named(now.Concat(picks), names)));
+            }
+        }
+        return plan;
+    }
 
     private static BisView View(GearSet set)
     {
