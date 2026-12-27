@@ -12,7 +12,6 @@ internal static class MelderTrip
 {
     private const float Range = 3f;
     private const int Walks = 2;
-    private const int StillPolls = 3;
     private static readonly TimeSpan Step = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Arrive = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(15);
@@ -73,10 +72,9 @@ internal static class MelderTrip
         var until = DateTime.UtcNow + Walk;
         for (var walk = 0; walk < Walks && !await Game(() => MelderNpc.InRange(npcs)); walk++)
         {
-            if (!await Game(() => Navmesh.MoveTo(melder.Position)))
+            if (await Game(() => Navmesh.MoveTo(melder.Position)) is not { } route)
                 continue;
-            var still = 0;
-            if (!await Until(() => (still = Navmesh.Moving == true ? 0 : still + 1) >= StillPolls, until - DateTime.UtcNow, stop))
+            if (!await Until(() => route.IsCompleted && Navmesh.Moving != true, until - DateTime.UtcNow, stop))
                 return false;
         }
         return await Game(() => MelderNpc.InRange(npcs));
