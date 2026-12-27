@@ -9,6 +9,14 @@ public sealed class MeldPlanTests
 {
     private static readonly Dictionary<int, uint> Fees = new() { [0] = 100, [1] = 250, [2] = 400 };
 
+    [Fact]
+    public void KeepsOnlyTheHighestGradeThatFits() =>
+        Assert.Equal([3u, 4u], MeldPlan.Top([1u, 2u, 3u, 4u], new Dictionary<uint, int> { [1] = 10, [2] = 10, [3] = 11, [4] = 11 }));
+
+    [Fact]
+    public void KeepsNothingWhenNothingFits() =>
+        Assert.Empty(MeldPlan.Top([], new Dictionary<uint, int>()));
+
     [Theory]
     [InlineData(new uint[] { 1, 1 }, new uint[] { 1, 1 }, 0)]
     [InlineData(new uint[] { 1, 1 }, new uint[] { 1, 2 }, 1)]

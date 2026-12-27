@@ -24,6 +24,9 @@ internal static class MeldPlan
         return now.Count - now.TakeWhile(left.Remove).Count();
     }
 
+    public static List<uint> Top(IReadOnlyCollection<uint> fits, IReadOnlyDictionary<uint, int> grades) =>
+        fits.Where(m => grades.GetValueOrDefault(m) == fits.Max(f => grades.GetValueOrDefault(f))).ToList();
+
     public static List<uint> Fill(int free, IReadOnlyList<uint> options, IDictionary<uint, int> left, Func<IReadOnlyList<uint>, double> score)
     {
         var picked = new List<uint>();

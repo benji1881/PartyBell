@@ -37,7 +37,8 @@ internal static class Loose
         }
         foreach (var (slot, item, now) in loose.Where(l => worn.ContainsKey(l.Slot)))
         {
-            var fits = held.Keys.Where(m => items.GetRowOrDefault(m) is { } materia && materia.LevelItem.RowId <= item.LevelItem.RowId).OrderBy(m => grades.GetValueOrDefault(m)).ToList();
+            var fits = held.Keys.Where(m => items.GetRowOrDefault(m) is { } materia && materia.LevelItem.RowId <= item.LevelItem.RowId).ToList();
+            fits = MeldPlan.Top(fits, grades);
             double Score(IReadOnlyList<uint> added)
             {
                 var totals = ItemStats.Totals(item, high.Contains(slot), now.Concat(added).Where(stats.ContainsKey).Select(m => (stats[m].Param, stats[m].Value)));
