@@ -106,6 +106,10 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("meld_travel", true)
         set(value) = prefs.edit { putBoolean("meld_travel", value) }
 
+    var meldCrafters: Boolean
+        get() = prefs.getBoolean("meld_crafters", false)
+        set(value) = prefs.edit { putBoolean("meld_crafters", value) }
+
     fun meldTown(character: String): Int = prefs.getInt(MELD_TOWN + character, 0)
 
     fun setMeldTown(character: String, town: Int) = prefs.edit { putInt(MELD_TOWN + character, town) }

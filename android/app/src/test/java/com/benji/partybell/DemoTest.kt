@@ -21,6 +21,14 @@ class DemoTest {
     }
 
     @Test
+    fun fixingAPieceTakesTheWrongMateriaOutAndMeldsTheRightOne() {
+        val steps = meldRun(bis(BisSlot(7, "Foot piece", 1, 0, true, listOf(det, det), listOf(crit, det))), 7)
+
+        assertEquals(listOf(listOf(det), listOf(det, crit)), steps.filterIsInstance<BisUpdate>().map { it.bis.set?.slot(7)?.now })
+        assertEquals(Melded(true, "", "", 1, 0), steps.last())
+    }
+
+    @Test
     fun leavesPiecesThatAreNotWornOrHaveNoOpenSlot() {
         val steps = meldRun(bis(BisSlot(6, "Leg piece", 1, 0, false, emptyList(), listOf(crit, det)), BisSlot(7, "Foot piece", 1, 0, true, listOf(det, det), listOf(crit, det))))
 

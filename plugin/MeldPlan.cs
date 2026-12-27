@@ -18,6 +18,12 @@ internal static class MeldPlan
         return now.Any(id => !left.Remove(id)) ? [] : left.Take(Math.Max(0, slots - now.Count)).ToList();
     }
 
+    public static int Pulls(IEnumerable<uint> wanted, IReadOnlyList<uint> now)
+    {
+        var left = wanted.ToList();
+        return now.Count - now.TakeWhile(left.Remove).Count();
+    }
+
     public static List<uint> Fill(int free, IReadOnlyList<uint> options, IDictionary<uint, int> left, Func<IReadOnlyList<uint>, double> score)
     {
         var picked = new List<uint>();

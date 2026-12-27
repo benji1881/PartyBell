@@ -75,7 +75,7 @@ object Demo {
         "finder" -> listOf(Finding(true, "", ""), ListingsUpdate(DemoData.listings(json.optInt("category"), System.currentTimeMillis()).let { if (loggedIn()) it else it.copy(list = emptyList()) }))
         "friendsrefresh" -> listOf(Refreshing(true, "", ""), FriendsUpdate(if (loggedIn()) DemoData.friends else Friends(loaded = true)))
         "extract" -> extracted()
-        "meld" -> listOf(MeldRun(true, false)) + meldRun(PartyState.bis.value)
+        "meld" -> listOf(MeldRun(true, false)) + meldRun(PartyState.bis.value, json.optInt("fix", Protocol.NO_FIX))
         "stopmeld" -> meldStopped()
         "melders" -> listOf(Melders(if (loggedIn()) DemoData.melders else emptyList()))
         "readycheck" -> listOf(ReadyStarted(false, "", UNAVAILABLE))
@@ -111,16 +111,21 @@ object Demo {
     }
 }
 
-internal fun meldRun(bis: Bis): List<Incoming> {
+internal fun meldRun(bis: Bis, fix: Int = Protocol.NO_FIX): List<Incoming> {
     var set = bis.set ?: return listOf(Melded(false, Reasons.NOTHING, "", 0, 0))
     val steps = mutableListOf<Incoming>()
+    var count = 0
+    if (set.meldPieces().any { it.slot == fix && it.kind == MeldKind.Fix }) {
+        set = set.copy(slots = set.slots.map { if (it.slot == fix) it.copy(now = it.chips().filter { chip -> chip.matches }.mapNotNull { chip -> chip.now }) else it })
+        steps += BisUpdate(bis.copy(set = set))
+    }
     set.meldPieces().filter { it.kind == MeldKind.Meld }.forEach { piece ->
         steps += Melding(piece.slot)
         piece.left.forEach { meld ->
             set = set.copy(slots = set.slots.map { if (it.slot == piece.slot) it.copy(now = it.now + meld) else it })
             steps += BisUpdate(bis.copy(set = set))
+            count++
         }
     }
-    val count = steps.count { it is BisUpdate }
     return steps + Melded(count > 0, if (count > 0) "" else Reasons.NOTHING, "", count, set.meldPieces().sumOf { it.missing })
 }

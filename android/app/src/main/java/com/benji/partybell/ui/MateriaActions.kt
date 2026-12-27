@@ -1,5 +1,6 @@
 package com.benji.partybell.ui
 
+import android.content.Context
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.benji.partybell.AppSettings
 import com.benji.partybell.PartyState
+import com.benji.partybell.Protocol
 import com.benji.partybell.key
 
 @Composable
@@ -55,13 +57,28 @@ internal fun MeldAllButton() {
             "Meld all materia?",
             "Melds the materia from your inventory into the gear you're wearing. Overmelds are left to you.",
             "Meld",
-            onConfirm = {
-                val settings = AppSettings(context)
-                PartyState.meldMateria(PartyState.character.value?.let { settings.meldTown(it.key) } ?: 0, settings.meldTravel)
-            },
+            onConfirm = { meld(context) },
             onDismiss = { asking = false },
         )
     }
+}
+
+@Composable
+internal fun FixDialog(slot: Int, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    ConfirmDialog(
+        "Fix this piece?",
+        "Takes out the wrong materia and every materia melded after it, then melds the right ones from your inventory. A materia can break when it's taken out.",
+        "Fix",
+        onConfirm = { meld(context, slot) },
+        onDismiss = onDismiss,
+    )
+}
+
+private fun meld(context: Context, fix: Int = Protocol.NO_FIX) {
+    val settings = AppSettings(context)
+    val crafters = settings.meldCrafters
+    PartyState.meldMateria(PartyState.character.value?.let { settings.meldTown(it.key) } ?: 0, !crafters || settings.meldTravel, fix, crafters)
 }
 
 @Composable

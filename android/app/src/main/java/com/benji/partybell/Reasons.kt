@@ -136,6 +136,8 @@ object Reasons {
         "no vnavmesh" -> "The MappingTheRealm plugin isn't installed"
         "no melder" -> "No materia melder near an aetheryte you've attuned to"
         "unreachable" -> "Couldn't get to the materia melder"
+        "no retrieval" -> "You can't take the materia out of that piece"
+        "bags full" -> "Your inventory is full"
         else -> materia(code)
     }
 

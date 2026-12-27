@@ -253,8 +253,8 @@ object PartyState {
         if (request(Protocol.extract())) materiaBusyFlow.value = true
     }
 
-    fun meldMateria(town: Int, travel: Boolean) {
-        if (request(Protocol.meld(town, travel))) materiaBusyFlow.value = true
+    fun meldMateria(town: Int, travel: Boolean, fix: Int, crafters: Boolean) {
+        if (request(Protocol.meld(town, travel, fix, crafters))) materiaBusyFlow.value = true
     }
 
     fun askMelders() {

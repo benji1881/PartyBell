@@ -68,16 +68,16 @@ internal static class MelderTrip
         var loaded = DateTime.UtcNow + MeshLoad;
         await Until(() => Navmesh.Ready || (!Navmesh.Building && DateTime.UtcNow >= loaded), MeshBuild, stop);
         if (!await Game(() => Navmesh.Ready))
-            return false;
+            return Lost("waiting for the map's routes");
         var until = DateTime.UtcNow + Walk;
         for (var walk = 0; walk < Walks && !await Game(() => MelderNpc.InRange(npcs)); walk++)
         {
-            if (await Game(() => Navmesh.MoveTo(melder.Position)) is not { } route)
+            if (await Game(() => Navmesh.MoveTo(MelderNpc.Place(npcs) ?? melder.Position)) is not { } route)
                 continue;
             if (!await Until(() => route.IsCompleted && Navmesh.Moving != true, until - DateTime.UtcNow, stop))
-                return false;
+                return Lost("walking to the melder");
         }
-        return await Game(() => MelderNpc.InRange(npcs));
+        return await Game(() => MelderNpc.InRange(npcs)) || Lost("getting in range of the melder");
     }
 
     private static async Task<bool> Teleport(Melder melder, CancellationToken stop)
@@ -87,18 +87,24 @@ internal static class MelderTrip
         if (await Game(() => AtStone(melder, here)))
             return true;
         if (!await Game(() => Lifestream.Teleport(melder.Aetheryte)))
-            return false;
+            return Lost("asking Lifestream to teleport");
         if (here == melder.Hub && !await Until(() => GameState.BetweenAreas, Arrive, stop))
-            return false;
-        return await Until(() => Services.ClientState.TerritoryType == melder.Hub && !GameState.Busy(), Arrive, stop);
+            return Lost("waiting for the teleport to start");
+        return await Until(() => Services.ClientState.TerritoryType == melder.Hub && !GameState.Busy(), Arrive, stop) || Lost("waiting to arrive at the aetheryte");
     }
 
     private static async Task<bool> Aethernet(Melder melder, CancellationToken stop)
     {
         stop.ThrowIfCancellationRequested();
         if (melder.Shard != 0 && await Game(() => Lifestream.Aethernet(melder.Shard)) && !await Until(() => Lifestream.Busy != true, Arrive, stop))
-            return false;
-        return await Until(() => Services.ClientState.TerritoryType == melder.Territory && !GameState.Busy(), Settle, stop);
+            return Lost("waiting for the aethernet");
+        return await Until(() => Services.ClientState.TerritoryType == melder.Territory && !GameState.Busy(), Settle, stop) || Lost("waiting to arrive near the melder");
+    }
+
+    private static bool Lost(string step)
+    {
+        Services.Log.Warning("The trip to the materia melder stopped while {Step}.", step);
+        return false;
     }
 
     private static async Task<string?> Talk(HashSet<uint> npcs, CancellationToken stop)

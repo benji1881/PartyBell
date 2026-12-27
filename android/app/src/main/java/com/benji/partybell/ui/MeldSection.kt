@@ -37,6 +37,7 @@ internal fun MeldSection(settings: AppSettings, character: Profile?, connected: 
     val key = character?.key
     val enabled = key != null && connected
     var travel by remember { mutableStateOf(settings.meldTravel) }
+    var crafters by remember { mutableStateOf(settings.meldCrafters) }
     var town by remember(key) { mutableIntStateOf(key?.let(settings::meldTown) ?: 0) }
     var open by rememberSaveable(key, connected) { mutableStateOf(false) }
     val picked = towns.firstOrNull { it.id == town }?.takeIf { enabled }
@@ -64,13 +65,19 @@ internal fun MeldSection(settings: AppSettings, character: Profile?, connected: 
     ) {
         Group(
             "Meld",
-            listOf(
+            listOfNotNull(
                 { row ->
-                    SwitchRow("Go to a melder", travel, row, "When no crafter is high enough") {
+                    SwitchRow("Meld with my crafters", crafters, row, if (crafters) "Your crafters meld what they can" else "A materia melder melds everything") {
+                        crafters = it
+                        settings.meldCrafters = it
+                    }
+                },
+                if (crafters) ({ row ->
+                    SwitchRow("Melder for the rest", travel, row, "When no crafter is high enough") {
                         travel = it
                         settings.meldTravel = it
                     }
-                },
+                }) else null,
                 { row -> CityRow(character?.name, (picked?.name ?: CLOSEST) + if (open && enabled) " ▴" else " ▾", enabled, row) { open = true } },
             ),
         )

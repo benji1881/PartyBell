@@ -28,8 +28,9 @@ internal static class Navmesh
             walk.ContinueWith(failed => Services.Log.Warning(failed.Exception, "The walk to the materia melder failed."), TaskContinuationOptions.OnlyOnFaulted);
             return walk;
         }
-        catch (Exception)
+        catch (Exception refused)
         {
+            Services.Log.Warning(refused, "MappingTheRealm did not start the walk to the materia melder.");
             return null;
         }
     }

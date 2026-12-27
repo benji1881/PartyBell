@@ -9,6 +9,16 @@ public sealed class MeldPlanTests
 {
     private static readonly Dictionary<int, uint> Fees = new() { [0] = 100, [1] = 250, [2] = 400 };
 
+    [Theory]
+    [InlineData(new uint[] { 1, 1 }, new uint[] { 1, 1 }, 0)]
+    [InlineData(new uint[] { 1, 1 }, new uint[] { 1, 2 }, 1)]
+    [InlineData(new uint[] { 1, 1 }, new uint[] { 2, 1 }, 2)]
+    [InlineData(new uint[] { 1, 2 }, new uint[] { 2 }, 0)]
+    [InlineData(new uint[] { 1 }, new uint[] { 1, 1 }, 1)]
+    [InlineData(new uint[] { 1 }, new uint[0], 0)]
+    public void PullsEveryMateriaFromTheFirstWrongOne(uint[] wanted, uint[] now, int pulls) =>
+        Assert.Equal(pulls, MeldPlan.Pulls(wanted, now));
+
     [Fact]
     public void ACrafterMeldsPiecesUpToTheirLevel()
     {

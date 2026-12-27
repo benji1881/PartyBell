@@ -24,11 +24,14 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
     private static readonly TimeSpan Step = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Work = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(2);
+    private const int Tries = 3;
 
     private int running;
     private CancellationTokenSource? stopping;
     private volatile bool away;
     private volatile bool owned;
+    private volatile bool crafters = true;
 
     // Extracts from every equipped piece that is fully spiritbound.
     public Task<string?> Extract(MateriaResult result) => Run(async () =>
@@ -125,6 +128,9 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
     {
         if (await Game(GameState.Busy))
             return Reason.NotReady;
+        crafters = request.Crafters;
+        if (await Retrieve(request.Fix, stop) is { } stuck)
+            return stuck;
         if (await Game(() => Next(true) ?? Next(false)) == null)
             return Reason.Nothing;
         if (await Game(() => Next(true)) != null)
@@ -171,25 +177,91 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
     private static async Task<bool> Attach(Meld meld, CancellationToken stop)
     {
         var before = await Game(() => Melded(meld.Slot));
-        if (!await Game(() => MeldWindow.PickPiece(meld)) || !await Until(() => MeldWindow.Settled && MeldWindow.PiecePicked(meld), Step, stop))
-            return false;
+        if (!await Until(() => MeldWindow.Settled && !Working(), Work, stop))
+            return Stalled("waiting for the melding window", meld);
+        if (!await Picked(() => MeldWindow.PickPiece(meld), () => MeldWindow.Settled && MeldWindow.PiecePicked(meld), stop))
+            return Stalled("picking the piece", meld);
         await Task.Delay(Pause, stop);
-        if (!await Game(() => MeldWindow.PickMateria(meld)) || !await Until(() => MeldWindow.Asking && MeldWindow.MateriaPicked(meld), Step, stop))
-            return false;
+        if (!await Picked(() => MeldWindow.PickMateria(meld), () => MeldWindow.Asking && MeldWindow.MateriaPicked(meld), stop))
+            return Stalled("picking the materia", meld);
         await Task.Delay(Pause, stop);
         if (!await Game(() => MeldWindow.Confirm(meld)))
-            return false;
+            return Stalled("confirming the meld", meld);
         var accepted = false;
         var done = await Until(() =>
         {
             accepted = accepted || MeldWindow.Accept();
-            return Melded(meld.Slot) > before && !Services.Condition[ConditionFlag.MeldingMateria];
+            return Melded(meld.Slot) > before && !Working();
         }, Work, stop);
-        if (!done || !await Until(() => MeldWindow.Settled && !MeldWindow.Asking, Step, stop))
-            return false;
+        if (!done)
+            return Stalled("waiting for the meld", meld);
+        if (!await Until(() => MeldWindow.Settled && !MeldWindow.Asking, Step, stop))
+            return Stalled("waiting for the melding window to settle", meld);
         await Task.Delay(Pause, stop);
         return true;
     }
+
+    private static async Task<bool> Picked(Func<bool> pick, Func<bool> picked, CancellationToken stop)
+    {
+        for (var tries = 0; tries < Tries; tries++)
+        {
+            if (await Game(() => picked() || pick()) && await Until(picked, Retry, stop))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool Stalled(string step, Meld meld)
+    {
+        Services.Log.Warning("Melding stopped while {Step}, gear slot {Slot}, materia {Materia}.", step, meld.Slot, meld.Materia);
+        return false;
+    }
+
+    // Takes materia out of a worn best in slot piece, from the last one melded down to the first that the set does not meld there.
+    private async Task<string?> Retrieve(int slot, CancellationToken stop)
+    {
+        if (await Game(() => Pulls(slot)) == 0)
+            return null;
+        if (!await Game(() => MeldWindow.Unlocked))
+            return Reason.Locked;
+        try
+        {
+            await Game(MeldWindow.Show);
+            if (!await Until(() => MeldWindow.Settled, Step, stop))
+                return Reason.NoWindow;
+            while (await Game(() => Pulls(slot)) > 0)
+            {
+                if (await Game(() => ExtractWindow.BagsFull))
+                    return Reason.BagsFull;
+                var before = await Game(() => Melded(slot));
+                await Game(() => RetrieveWindow.Open(slot, MeldWindow.Id));
+                if (!await Until(() => RetrieveWindow.Listed(slot), Step, stop))
+                    return Reason.NoWindow;
+                await Task.Delay(Pause, stop);
+                if (!await Game(() => RetrieveWindow.Pick(slot)))
+                    return Reason.NoRetrieval;
+                if (!await Until(() => RetrieveWindow.Asking, Step, stop))
+                    return Reason.NoWindow;
+                await Task.Delay(Pause, stop);
+                if (!await Game(RetrieveWindow.Begin) || !await Until(() => Melded(slot) < before && !Working(), Work, stop))
+                    return Reason.Failed;
+                await Task.Delay(Pause, stop);
+            }
+            return null;
+        }
+        finally
+        {
+            await Game(RetrieveWindow.Close);
+            await Game(MeldWindow.Close);
+        }
+    }
+
+    private int Pulls(int slot) =>
+        bis.Wanted()?.GetValueOrDefault(slot) is { } piece && Gear.Ids().GetValueOrDefault(slot) == piece.Item
+            ? MeldPlan.Pulls(piece.Melds, Gear.Melded().GetValueOrDefault(slot) ?? [])
+            : 0;
+
+    private static bool Working() => Services.Condition[ConditionFlag.MeldingMateria] || Services.Condition[ConditionFlag.Occupied39];
 
     private static int Melded(int slot) => Gear.Melded().GetValueOrDefault(slot)?.Count ?? 0;
 
@@ -214,7 +286,7 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
             var left = wanted.GetValueOrDefault(slot) is { } piece && piece.Item == id
                 ? MeldPlan.Left(piece.Melds, melded.GetValueOrDefault(slot) ?? [], item.MateriaSlotCount)
                 : loose.GetValueOrDefault(slot) ?? [];
-            var alone = MeldPlan.Alone(unlocked, crafter, item.LevelEquip);
+            var alone = crafters && MeldPlan.Alone(unlocked, crafter, item.LevelEquip);
             pending.AddRange(left.Select(materia => new Meld(slot, id, materia, alone)));
         }
         return pending;

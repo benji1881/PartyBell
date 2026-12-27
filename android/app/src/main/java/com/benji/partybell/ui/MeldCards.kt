@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +28,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -61,6 +65,7 @@ import com.benji.partybell.MeldKind
 import com.benji.partybell.MeldPiece
 import com.benji.partybell.PartyState
 import com.benji.partybell.Profile
+import com.benji.partybell.Protocol
 import com.benji.partybell.meldPieces
 
 private const val SLIDE_MS = 250
@@ -79,6 +84,9 @@ internal fun MeldCards(set: BisSet, character: Profile?, tile: Color) {
     val melding by PartyState.melding.collectAsStateWithLifecycle()
     var kept by remember { mutableStateOf(pieces) }
     var kinds by remember { mutableStateOf(emptyMap<Int, MeldKind>()) }
+    var fixing by rememberSaveable { mutableIntStateOf(Protocol.NO_FIX) }
+    val busy by PartyState.materiaBusy.collectAsStateWithLifecycle()
+    val online = character != null
     val live = pieces.map { it.slot }.toSet()
     val all = pieces + kept.filter { k -> k.slot !in live && set.slots.any { it.slot == k.slot && it.name == k.name } }
     val first = all.associate { it.slot to (kinds[it.slot] ?: it.kind) }
@@ -91,11 +99,13 @@ internal fun MeldCards(set: BisSet, character: Profile?, tile: Color) {
         cards.forEach { piece ->
             key(piece.slot) {
                 val shown = piece.slot in live
-                MeldCard(piece, minOf(piece.level, character?.piece(piece.slot)?.level ?: 0), shown, shown && piece.kind == MeldKind.Meld && piece.slot == melding, tile) {
+                val fix = if (shown && online && !busy && piece.kind == MeldKind.Fix) ({ fixing = piece.slot }) else null
+                MeldCard(piece, minOf(piece.level, character?.piece(piece.slot)?.level ?: 0), shown, shown && piece.kind == MeldKind.Meld && piece.slot == melding, tile, fix) {
                     kept = kept.filterNot { it.slot == piece.slot }
                 }
             }
         }
+        if (fixing != Protocol.NO_FIX) FixDialog(fixing) { fixing = Protocol.NO_FIX }
         if (cards.isEmpty()) {
             Text("Nothing left to meld", color = AppColors.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
         }
@@ -120,7 +130,7 @@ private fun MeldPiece.detail(worn: Int) = when (kind) {
 }
 
 @Composable
-private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolean, color: Color, onGone: () -> Unit) {
+private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolean, color: Color, onFix: (() -> Unit)?, onGone: () -> Unit) {
     val state = remember { MutableTransitionState(true) }
     state.targetState = shown
     LaunchedEffect(state.isIdle, state.currentState) { if (state.isIdle && !state.currentState) onGone() }
@@ -153,6 +163,7 @@ private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolea
                 .clip(MeldShape)
                 .background(color)
                 .then(if (active) Modifier.border(Ring, accent, MeldShape) else Modifier)
+                .then(if (onFix != null) Modifier.clickable(onClickLabel = "fix", role = Role.Button, onClick = onFix) else Modifier)
                 .drawWithContent {
                     drawContent()
                     if (active) drawRect(accent, Offset(0f, size.height - Progress.toPx()), Size(size.width * filled, Progress.toPx()))
@@ -165,7 +176,7 @@ private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolea
                 Text(piece.name, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     when (tag) {
-                        MeldKind.Fix -> Tag("FIX", AppColors.red, AppColors.red.copy(alpha = TINT))
+                        MeldKind.Fix -> Tag(if (onFix != null) "TAP TO FIX" else "FIX", AppColors.red, AppColors.red.copy(alpha = TINT))
                         MeldKind.Get -> piece.where()?.let { place -> (if (piece.away()) AppColors.yellow else accent).let { Tag(place.uppercase(), it, it.copy(alpha = TINT)) } } ?: Tag("GET", AppColors.muted, AppColors.line)
                         else -> Unit
                     }

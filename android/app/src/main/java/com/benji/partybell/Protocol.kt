@@ -108,6 +108,7 @@ data class Challenge(val version: Int, val nonce: ByteArray, val ephemeral: Byte
 
 object Protocol {
     const val VERSION = 10
+    const val NO_FIX = -1
 
     fun parse(text: String): Incoming? = try {
         val json = JSONObject(text)
@@ -221,10 +222,12 @@ object Protocol {
         .put("type", "extract")
         .toString()
 
-    fun meld(town: Int, travel: Boolean): String = JSONObject()
+    fun meld(town: Int, travel: Boolean, fix: Int = NO_FIX, crafters: Boolean = false): String = JSONObject()
         .put("type", "meld")
         .apply { if (town != 0) put("town", town) }
         .put("travel", travel)
+        .put("crafters", crafters)
+        .apply { if (fix != NO_FIX) put("fix", fix) }
         .toString()
 
     fun melders(): String = JSONObject()

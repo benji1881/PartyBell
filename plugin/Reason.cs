@@ -43,4 +43,5 @@ internal static class Reason
     public const string NoMelder = "no melder";
     public const string Unreachable = "unreachable";
     public const string Stopped = "stopped";
+    public const string NoRetrieval = "no retrieval";
 }

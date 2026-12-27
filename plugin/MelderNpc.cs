@@ -20,6 +20,12 @@ internal static unsafe class MelderNpc
         return player != null && npc != null && EventFramework.Instance()->CheckInteractRange(player, npc, Talk, false);
     }
 
+    public static Vector3? Place(HashSet<uint> npcs)
+    {
+        var npc = Find(npcs);
+        return npc == null ? null : npc->Position;
+    }
+
     public static bool Interact(HashSet<uint> npcs)
     {
         var npc = Find(npcs);

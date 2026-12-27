@@ -131,6 +131,10 @@ class ProtocolTest {
         val closest = JSONObject(Protocol.meld(0, true))
         assertEquals(false, closest.has("town"))
         assertEquals(true, closest.getBoolean("travel"))
+        assertEquals(false, closest.has("fix"))
+        assertEquals(false, closest.getBoolean("crafters"))
+        assertEquals(true, JSONObject(Protocol.meld(0, true, crafters = true)).getBoolean("crafters"))
+        assertEquals(7, JSONObject(Protocol.meld(0, true, 7)).getInt("fix"))
     }
 
     @Test
