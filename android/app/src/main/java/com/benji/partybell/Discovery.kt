@@ -31,8 +31,8 @@ object Discovery {
     private val everyone: InetAddress = InetAddress.getByAddress(byteArrayOf(-1, -1, -1, -1))
     private val random = SecureRandom()
 
-    // Blocks for up to WAIT_MS, so call it off the main thread.
-    fun clients(connectivity: ConnectivityManager, settings: AppSettings): List<GameClient> {
+    // Blocks for up to WAIT_MS, so call it off the main thread. Each answer that arrives is passed on with the ones before it.
+    fun clients(connectivity: ConnectivityManager, settings: AppSettings, onFound: (List<GameClient>) -> Unit = {}): List<GameClient> {
         val network = connectivity.activeNetwork ?: return emptyList()
         val secret = Pairing.secret(settings.key)?.takeIf { it.isNotEmpty() } ?: return emptyList()
         // A tunnel carries no broadcasts, so the addresses from pairing are asked directly as well.
@@ -53,7 +53,7 @@ object Discovery {
                         }
                     }
                 }
-                listen(socket, secret, probe, known)
+                listen(socket, secret, probe, known, onFound)
             }
         } catch (_: IOException) {
             emptyList()
@@ -70,7 +70,7 @@ object Discovery {
         }
 
     // Collects until the deadline the answers only the paired PC can have sealed, one per game client.
-    private fun listen(socket: DatagramSocket, secret: ByteArray, probe: ByteArray, known: List<InetAddress>): List<GameClient> {
+    private fun listen(socket: DatagramSocket, secret: ByteArray, probe: ByteArray, known: List<InetAddress>, onFound: (List<GameClient>) -> Unit): List<GameClient> {
         val prefix = REPLY.toByteArray(Charsets.US_ASCII)
         val found = HashMap<Int, GameClient>()
         val deadline = SystemClock.elapsedRealtime() + WAIT_MS
@@ -90,8 +90,10 @@ object Discovery {
             if (reply.size < prefix.size || !reply.copyOf(prefix.size).contentEquals(prefix)) continue
             val character = Crypto.introduction(secret, probe, reply.copyOfRange(prefix.size, reply.size)) ?: continue
             val host = from.hostAddress ?: continue
-            found.getOrPut(packet.port) { GameClient(host, packet.port, character) }
+            if (found.putIfAbsent(packet.port, GameClient(host, packet.port, character)) == null) onFound(sorted(found))
         }
-        return found.values.sortedBy { it.port }
+        return sorted(found)
     }
+
+    private fun sorted(found: Map<Int, GameClient>) = found.values.sortedBy { it.port }
 }

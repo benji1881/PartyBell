@@ -134,11 +134,19 @@ internal fun CharacterPicker(settings: AppSettings, onDismiss: () -> Unit) {
     }
 }
 
+// The game clients found the last time the list was open, shown until the new search ends.
+private var seen: List<GameClient>? = null
+
 @Composable
 private fun gameClients(settings: AppSettings): State<List<GameClient>?> {
     val context = LocalContext.current
-    return produceState(null) {
-        value = if (settings.demo) Demo.clients else withContext(Dispatchers.IO) { Discovery.clients(context.getSystemService(ConnectivityManager::class.java), settings) }
+    return produceState(if (settings.demo) Demo.clients else seen) {
+        if (settings.demo) return@produceState
+        val known = value != null
+        seen = withContext(Dispatchers.IO) {
+            Discovery.clients(context.getSystemService(ConnectivityManager::class.java), settings) { if (!known) value = it }
+        }
+        value = seen
     }
 }
 
