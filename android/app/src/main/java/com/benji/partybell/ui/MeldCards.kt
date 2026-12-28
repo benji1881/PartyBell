@@ -125,7 +125,7 @@ private fun MeldPiece.away() = held == HELD_SADDLEBAG || held == HELD_RETAINER
 
 private fun MeldPiece.detail(worn: Int) = when (kind) {
     MeldKind.Meld -> "Meld " + left.joinToString(" · ") { short(it) }
-    MeldKind.Fix -> wrong.mapNotNull { chip -> chip.now?.let { now -> chip.bis?.let { "${short(now)} → ${short(it)}" } ?: "Remove ${short(now)}" } }.joinToString(" · ")
+    MeldKind.Fix -> (wrong.mapNotNull { chip -> chip.now?.let { now -> chip.bis?.let { "${short(now)} → ${short(it)}" } ?: "Remove ${short(now)}" } } + left.map { "Meld ${short(it)}" }).joinToString(" · ")
     MeldKind.Get -> "$worn → $level"
 }
 

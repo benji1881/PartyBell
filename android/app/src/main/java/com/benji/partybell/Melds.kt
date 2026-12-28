@@ -53,8 +53,8 @@ private fun BisSlot.meldPiece(): MeldPiece? {
     val left = chips.filter { it.now == null }.mapNotNull { it.bis }
     val kind = when {
         !done -> MeldKind.Get
-        left.isNotEmpty() -> MeldKind.Meld
         wrong.isNotEmpty() -> MeldKind.Fix
+        left.isNotEmpty() -> MeldKind.Meld
         else -> return null
     }
     return MeldPiece(slot, name, icon, level, gain, kind, chips.filter { it.matches }.mapNotNull { it.bis }, wrong, left, held)

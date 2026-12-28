@@ -30,11 +30,11 @@ class MeldsTest {
     }
 
     @Test
-    fun wornPieceWithAWrongMateriaTurnsFromMeldIntoFixOnceItsOpenSlotFills() {
+    fun wornPieceWithAWrongMateriaIsAFixAlsoWhileASlotIsOpen() {
         val open = pieces(worn(listOf(det), listOf(crit, crit))).single()
         val filled = pieces(worn(listOf(det, crit), listOf(crit, crit))).single()
 
-        assertEquals(MeldKind.Meld, open.kind)
+        assertEquals(MeldKind.Fix, open.kind)
         assertEquals(listOf(MeldChip(det, crit)), open.wrong)
         assertEquals(listOf(crit), open.left)
         assertEquals(MeldKind.Fix, filled.kind)
