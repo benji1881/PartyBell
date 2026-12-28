@@ -115,8 +115,9 @@ internal fun meldRun(bis: Bis, fix: Int = Protocol.NO_FIX): List<Incoming> {
     var set = bis.set ?: return listOf(Melded(false, Reasons.NOTHING, "", 0, 0))
     val steps = mutableListOf<Incoming>()
     var count = 0
-    if (set.meldPieces().any { it.slot == fix && it.kind == MeldKind.Fix }) {
-        set = set.copy(slots = set.slots.map { if (it.slot == fix) it.copy(now = it.chips().filter { chip -> chip.matches }.mapNotNull { chip -> chip.now }) else it })
+    set.meldPieces().filter { it.kind == MeldKind.Fix && (fix == Protocol.ALL_FIX || it.slot == fix) }.forEach { piece ->
+        steps += Melding(piece.slot)
+        set = set.copy(slots = set.slots.map { if (it.slot == piece.slot) it.copy(now = it.chips().filter { chip -> chip.matches }.mapNotNull { chip -> chip.now }) else it })
         steps += BisUpdate(bis.copy(set = set))
     }
     set.meldPieces().filter { it.kind == MeldKind.Meld }.forEach { piece ->

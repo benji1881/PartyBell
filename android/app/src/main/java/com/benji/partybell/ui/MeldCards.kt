@@ -100,7 +100,7 @@ internal fun MeldCards(set: BisSet, character: Profile?, tile: Color) {
             key(piece.slot) {
                 val shown = piece.slot in live
                 val fix = if (shown && online && !busy && piece.kind == MeldKind.Fix) ({ fixing = piece.slot }) else null
-                MeldCard(piece, minOf(piece.level, character?.piece(piece.slot)?.level ?: 0), shown, shown && piece.kind == MeldKind.Meld && piece.slot == melding, tile, fix) {
+                MeldCard(piece, minOf(piece.level, character?.piece(piece.slot)?.level ?: 0), shown, shown && piece.kind != MeldKind.Get && piece.slot == melding, tile, fix) {
                     kept = kept.filterNot { it.slot == piece.slot }
                 }
             }
@@ -143,6 +143,7 @@ private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolea
         val filled by animateFloatAsState(view.melded.size.toFloat() / view.sockets.coerceAtLeast(1), label = "melded")
         val tag = piece.kind.takeIf { shown && it != MeldKind.Meld }
         val subtitle = when {
+            active && piece.kind == MeldKind.Fix -> "Taking out…"
             active -> "Melding…"
             shown -> piece.detail(worn)
             piece.kind == MeldKind.Get -> "Equipped"

@@ -133,7 +133,10 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         if (await Game(GameState.Busy))
             return Reason.NotReady;
         crafters = request.Crafters;
-        if (await Retrieve(request.Fix, request.Travel, stop) is { } stuck)
+        var fixes = await Game(() => Fixes(request.Fix));
+        if (await Game(() => fixes.All(Alone) ? null : MelderTrip.Blocked(request.Travel)) is { } blocked)
+            return blocked;
+        if (await Retrieve(fixes, stop) is { } stuck)
             return stuck;
         if (await Game(() => Next(true) ?? Next(false)) == null)
             return Reason.Nothing;
@@ -222,34 +225,20 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
     }
 
     // Takes materia out of a worn best in slot piece, from the last one melded down to the first that the set does not meld there.
-    private async Task<string?> Retrieve(int slot, bool travel, CancellationToken stop)
+    private async Task<string?> Retrieve(IReadOnlyList<int> slots, CancellationToken stop)
     {
-        if (await Game(() => Pulls(slot)) == 0)
+        if (slots.Count == 0)
             return null;
-        if (await Game(() => Alone(slot) ? null : MelderTrip.Blocked(travel)) is { } blocked)
-            return blocked;
         try
         {
             await Game(RetrieveWindow.Show);
             if (!await Until(() => RetrieveWindow.Shown, Step, stop))
                 return Reason.NoWindow;
-            while (await Game(() => Pulls(slot)) > 0)
+            foreach (var slot in slots)
             {
-                if (await Game(() => ExtractWindow.BagsFull))
-                    return Reason.BagsFull;
-                var before = await Game(() => Melded(slot));
-                await Game(() => RetrieveWindow.Open(slot));
-                if (!await Until(() => RetrieveWindow.Listed(slot), Step, stop))
-                    return Reason.NoWindow;
-                await Task.Delay(Pause, stop);
-                if (!await Game(() => RetrieveWindow.Pick(slot)))
-                    return Reason.NoRetrieval;
-                if (!await Until(() => RetrieveWindow.Asking, Step, stop))
-                    return Reason.NoWindow;
-                await Task.Delay(Pause, stop);
-                if (!await Game(RetrieveWindow.Begin) || !await Until(() => Melded(slot) < before && !Working(), Work, stop))
-                    return Reason.Failed;
-                await Task.Delay(Pause, stop);
+                feed.Broadcast(Messages.Melding(slot));
+                if (await Retrieve(slot, stop) is { } stuck)
+                    return stuck;
             }
             return null;
         }
@@ -258,6 +247,32 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
             await Game(RetrieveWindow.Close);
         }
     }
+
+    private async Task<string?> Retrieve(int slot, CancellationToken stop)
+    {
+        while (await Game(() => Pulls(slot)) > 0)
+        {
+            if (await Game(() => ExtractWindow.BagsFull))
+                return Reason.BagsFull;
+            var before = await Game(() => Melded(slot));
+            await Game(() => RetrieveWindow.Open(slot));
+            if (!await Until(() => RetrieveWindow.Listed(slot), Step, stop))
+                return Reason.NoWindow;
+            await Task.Delay(Pause, stop);
+            if (!await Game(() => RetrieveWindow.Pick(slot)))
+                return Reason.NoRetrieval;
+            if (!await Until(() => RetrieveWindow.Asking, Step, stop))
+                return Reason.NoWindow;
+            await Task.Delay(Pause, stop);
+            if (!await Game(RetrieveWindow.Begin) || !await Until(() => Melded(slot) < before && !Working(), Work, stop))
+                return Reason.Failed;
+            await Task.Delay(Pause, stop);
+        }
+        return null;
+    }
+
+    private List<int> Fixes(int fix) =>
+        (bis.Wanted()?.Keys ?? []).Where(slot => (fix == MeldRequest.AllFix || slot == fix) && Pulls(slot) > 0).Order().ToList();
 
     private int Pulls(int slot) =>
         bis.Wanted()?.GetValueOrDefault(slot) is { } piece && Gear.Ids().GetValueOrDefault(slot) == piece.Item

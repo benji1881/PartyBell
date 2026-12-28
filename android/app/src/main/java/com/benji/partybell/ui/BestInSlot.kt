@@ -165,9 +165,11 @@ internal fun UpgradesHeader(set: BisSet, bis: Bis, character: Profile?) {
             val travelling by PartyState.travelling.collectAsStateWithLifecycle()
             if (travelling) Text("Travelling to the melder…", color = AppColors.muted, fontSize = 13.sp)
         }
-        if (bis.plan.isNotEmpty() || set.meldPieces().any { it.kind == MeldKind.Meld }) {
+        val fixes = set.meldPieces().count { it.kind == MeldKind.Fix }
+        val melds = bis.plan.isNotEmpty() || set.meldPieces().any { it.kind == MeldKind.Meld }
+        if (fixes > 0 || melds) {
             Spacer(Modifier.width(8.dp))
-            MeldAllButton()
+            MeldAllButton(fixes, melds)
         }
     }
 }

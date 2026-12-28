@@ -109,6 +109,7 @@ data class Challenge(val version: Int, val nonce: ByteArray, val ephemeral: Byte
 object Protocol {
     const val VERSION = 10
     const val NO_FIX = -1
+    const val ALL_FIX = -2
 
     fun parse(text: String): Incoming? = try {
         val json = JSONObject(text)
