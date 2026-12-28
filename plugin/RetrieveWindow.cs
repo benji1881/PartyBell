@@ -8,6 +8,7 @@ namespace PartyBell;
 // Drives the game's materia retrieval for a worn piece, through the piece's own menu.
 internal static unsafe class RetrieveWindow
 {
+    private const string Owner = "Character";
     private const string Menu = "ContextMenu";
     private const string Dialog = "MateriaRetrieveDialog";
     private const uint MenuLabel = 5484;
@@ -15,14 +16,30 @@ internal static unsafe class RetrieveWindow
     private const int Choose = 0;
     private const int FirstComponent = 1000;
 
+    private static bool opened;
+
     private static AgentInventoryContext* Agent => AgentInventoryContext.Instance();
+
+    public static bool Shown => Addons.Open(Owner);
+
+    public static void Show()
+    {
+        opened = !Shown;
+        if (opened)
+            AgentModule.Instance()->GetAgentByInternalId(AgentId.Status)->Show();
+    }
 
     public static bool Asking => Addons.Ready(Dialog) != null;
 
     public static bool Listed(int slot) =>
         Addons.Ready(Menu) != null && Agent->ContextItemCount > 0 && Agent->TargetInventoryId == InventoryType.EquippedItems && Agent->TargetInventorySlotId == slot;
 
-    public static void Open(int slot, uint owner) => Agent->OpenForItemSlot(InventoryType.EquippedItems, slot, 0, owner);
+    public static void Open(int slot)
+    {
+        var owner = Addons.Ready(Owner);
+        if (owner != null)
+            Agent->OpenForItemSlot(InventoryType.EquippedItems, slot, 0, owner->Id);
+    }
 
     public static bool Pick(int slot)
     {
@@ -61,6 +78,9 @@ internal static unsafe class RetrieveWindow
     {
         Addons.Close(Dialog);
         Addons.Close(Menu);
+        if (opened)
+            Addons.Close(Owner);
+        opened = false;
     }
 
     private static bool Named(AtkValue entry, string label) =>

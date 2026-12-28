@@ -31,8 +31,6 @@ internal static unsafe class MeldWindow
 
     public static bool OnEquipped => Settled && Agent->Category == AgentMateriaAttach.FilterCategory.Equipped;
 
-    public static uint Id => Addons.Ready(Window) == null ? 0u : Addons.Ready(Window)->Id;
-
     public static bool Asking => Addons.Ready(Dialog) != null;
 
     public static bool Has(uint materia) => Held(materia) > 0;

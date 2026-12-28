@@ -133,7 +133,7 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         if (await Game(GameState.Busy))
             return Reason.NotReady;
         crafters = request.Crafters;
-        if (await Retrieve(request.Fix, stop) is { } stuck)
+        if (await Retrieve(request.Fix, request.Travel, stop) is { } stuck)
             return stuck;
         if (await Game(() => Next(true) ?? Next(false)) == null)
             return Reason.Nothing;
@@ -222,23 +222,23 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
     }
 
     // Takes materia out of a worn best in slot piece, from the last one melded down to the first that the set does not meld there.
-    private async Task<string?> Retrieve(int slot, CancellationToken stop)
+    private async Task<string?> Retrieve(int slot, bool travel, CancellationToken stop)
     {
         if (await Game(() => Pulls(slot)) == 0)
             return null;
-        if (!await Game(() => MeldWindow.Unlocked))
-            return Reason.Locked;
+        if (await Game(() => Alone(slot) ? null : MelderTrip.Blocked(travel)) is { } blocked)
+            return blocked;
         try
         {
-            await Game(MeldWindow.Show);
-            if (!await Until(() => MeldWindow.Settled, Step, stop))
+            await Game(RetrieveWindow.Show);
+            if (!await Until(() => RetrieveWindow.Shown, Step, stop))
                 return Reason.NoWindow;
             while (await Game(() => Pulls(slot)) > 0)
             {
                 if (await Game(() => ExtractWindow.BagsFull))
                     return Reason.BagsFull;
                 var before = await Game(() => Melded(slot));
-                await Game(() => RetrieveWindow.Open(slot, MeldWindow.Id));
+                await Game(() => RetrieveWindow.Open(slot));
                 if (!await Until(() => RetrieveWindow.Listed(slot), Step, stop))
                     return Reason.NoWindow;
                 await Task.Delay(Pause, stop);
@@ -256,7 +256,6 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         finally
         {
             await Game(RetrieveWindow.Close);
-            await Game(MeldWindow.Close);
         }
     }
 
@@ -264,6 +263,10 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         bis.Wanted()?.GetValueOrDefault(slot) is { } piece && Gear.Ids().GetValueOrDefault(slot) == piece.Item
             ? MeldPlan.Pulls(piece.Melds, Gear.Melded().GetValueOrDefault(slot) ?? [])
             : 0;
+
+    private bool Alone(int slot) => Services.DataManager.GetExcelSheet<Sheets.Item>().GetRowOrDefault(Gear.Ids().GetValueOrDefault(slot)) is { } item && Alone(item);
+
+    private bool Alone(Sheets.Item item) => crafters && MeldPlan.Alone(MeldWindow.Unlocked, Crafter.Level(), item.LevelEquip);
 
     private static bool Working() => Services.Condition[ConditionFlag.MeldingMateria] || Services.Condition[ConditionFlag.Occupied39];
 
@@ -281,8 +284,6 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         var equipped = Gear.Ids();
         var melded = Gear.Melded();
         var loose = Loose.Picks(wanted);
-        var unlocked = MeldWindow.Unlocked;
-        var crafter = Crafter.Level();
         foreach (var (slot, id) in equipped.OrderBy(e => e.Key))
         {
             if (items.GetRowOrDefault(id) is not { } item)
@@ -290,7 +291,7 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
             var left = wanted.GetValueOrDefault(slot) is { } piece && piece.Item == id
                 ? MeldPlan.Left(piece.Melds, melded.GetValueOrDefault(slot) ?? [], item.MateriaSlotCount)
                 : loose.GetValueOrDefault(slot) ?? [];
-            var alone = crafters && MeldPlan.Alone(unlocked, crafter, item.LevelEquip);
+            var alone = Alone(item);
             pending.AddRange(left.Select(materia => new Meld(slot, id, materia, alone)));
         }
         return pending;
