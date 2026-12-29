@@ -24,18 +24,21 @@ internal static unsafe class Currencies
     public static List<Currency> Owned()
     {
         var owned = new List<Currency>();
-        var inventory = InventoryManager.Instance();
-        var currency = CurrencyManager.Instance();
-        if (inventory == null)
+        if (InventoryManager.Instance() == null)
             return owned;
         foreach (var item in All)
         {
-            long count = inventory->GetInventoryItemCount(item.Id);
-            if (count == 0 && currency != null)
-                count = currency->GetItemCount(item.Id);
+            var count = Count(item.Id);
             if (count > 0)
                 owned.Add(new Currency(item.Id, item.Name, count));
         }
         return owned;
+    }
+
+    public static long Count(uint item)
+    {
+        long count = InventoryManager.Instance()->GetInventoryItemCount(item);
+        var currency = CurrencyManager.Instance();
+        return count == 0 && currency != null ? currency->GetItemCount(item) : count;
     }
 }

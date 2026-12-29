@@ -9,7 +9,7 @@ using Sheets = Lumina.Excel.Sheets;
 
 namespace PartyBell;
 
-internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis, IReadOnlyList<BisStat> Relic, double Gain, string Held);
+internal sealed record BisSlot(int Slot, string Name, int Level, uint Icon, bool Done, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis, IReadOnlyList<BisStat> Relic, double Gain, string Held, IReadOnlyList<BisCost> Cost);
 
 internal sealed record BisItem(string Name, uint Icon);
 
@@ -17,7 +17,7 @@ internal sealed record BisStat(string Name, int Value);
 
 internal sealed record BisPlan(int Slot, string Name, int Level, uint Icon, IReadOnlyList<BisMeld> Now, IReadOnlyList<BisMeld> Bis);
 
-internal sealed record BisView(string Name, IReadOnlyList<BisSlot> Slots, BisItem? Food, double Gcd, IReadOnlyList<BisStat> Stats, double Gain);
+internal sealed record BisView(string Name, IReadOnlyList<BisSlot> Slots, BisItem? Food, double Gcd, IReadOnlyList<BisStat> Stats, double Gain, IReadOnlyList<BisNeed> Needs);
 
 // Keeps a best in slot set per job and compares it with what is equipped.
 internal sealed class BestInSlot(Configuration config)
@@ -152,6 +152,8 @@ internal sealed class BestInSlot(Configuration config)
         var full = new Dictionary<int, PieceStats>(worn);
         var stash = new Stash([.. Bags.Carried(), .. Storage.Items()]);
         var slots = new List<BisSlot>();
+        var pricing = new Pricing(Shops.Recipe, item => (int)Currencies.Count(item));
+        var needs = new Dictionary<uint, int>();
         foreach (var (slot, piece) in Placed(set.Slots, equipped).OrderBy(s => s.Key))
         {
             if (items.GetRowOrDefault(piece.Item) is { } item)
@@ -164,11 +166,15 @@ internal sealed class BestInSlot(Configuration config)
                 var quality = !item.CanBeHq || high.Contains(slot) != piece.Nq;
                 var name = item.Name.ExtractText() + (wearing && !quality ? piece.Nq ? NqSuffix : HqSuffix : "");
                 var relic = piece.Relic.Select(r => new BisStat(ItemStats.Name(r.Key), r.Value)).ToList();
-                slots.Add(new BisSlot(slot, name, (int)item.LevelItem.RowId, item.Icon, wearing && quality, current, Named(piece.Melds, names), relic, Damage.Gain(now, Damage.Estimate(swapped.Values)), wearing && quality ? Place.None : stash.Take(slot, piece, item)));
+                var held = wearing && quality ? Place.None : stash.Take(slot, piece, item);
+                var cost = wearing || held != Place.None ? [] : pricing.Of(piece.Item);
+                foreach (var (currency, count) in cost)
+                    needs[currency] = needs.GetValueOrDefault(currency) + count;
+                slots.Add(new BisSlot(slot, name, (int)item.LevelItem.RowId, item.Icon, wearing && quality, current, Named(piece.Melds, names), relic, Damage.Gain(now, Damage.Estimate(swapped.Values)), held, Shops.Named(cost)));
             }
         }
         var food = items.GetRowOrDefault(set.Food) is { } meal ? new BisItem(meal.Name.ExtractText(), meal.Icon) : null;
-        return new BisView(set.Name, slots, food, CurrentStats.Gcd(), CurrentStats.Read(), Damage.Gain(now, Damage.Estimate(full.Values)));
+        return new BisView(set.Name, slots, food, CurrentStats.Gcd(), CurrentStats.Read(), Damage.Gain(now, Damage.Estimate(full.Values)), Shops.Needs(needs));
     }
 
     private static PieceStats Stats(int slot, BisPiece piece, Sheets.Item item)

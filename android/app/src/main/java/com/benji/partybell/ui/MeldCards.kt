@@ -156,6 +156,7 @@ private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolea
             MeldKind.Get -> piece.where()?.let { "$it, not worn yet" } ?: "not worn yet"
             else -> null
         }
+        val price = piece.cost.takeIf { tag == MeldKind.Get }?.joinToString(", ") { "${it.count} ${it.name}" }?.ifEmpty { null }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -169,7 +170,7 @@ private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolea
                     drawContent()
                     if (active) drawRect(accent, Offset(0f, size.height - Progress.toPx()), Size(size.width * filled, Progress.toPx()))
                 }
-                .clearAndSetSemantics { contentDescription = listOfNotNull(piece.name, kind, subtitle, gain).joinToString(", ") }
+                .clearAndSetSemantics { contentDescription = listOfNotNull(piece.name, kind, price ?: subtitle, gain).joinToString(", ") }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             ItemIcon(piece.icon, piece.name, PieceIcon)
@@ -181,7 +182,8 @@ private fun MeldCard(piece: MeldPiece, worn: Int, shown: Boolean, active: Boolea
                         MeldKind.Get -> piece.where()?.let { place -> (if (piece.away()) AppColors.yellow else accent).let { Tag(place.uppercase(), it, it.copy(alpha = TINT)) } } ?: Tag("GET", AppColors.muted, AppColors.line)
                         else -> Unit
                     }
-                    Text(subtitle, color = if (active) accent else AppColors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (tag == MeldKind.Get && piece.cost.isNotEmpty()) Price(piece.cost)
+                    else Text(subtitle, color = if (active) accent else AppColors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (gain != null) {
                         Text(
                             buildAnnotatedString {

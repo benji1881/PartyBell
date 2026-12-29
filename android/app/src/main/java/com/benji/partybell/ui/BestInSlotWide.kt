@@ -90,6 +90,7 @@ internal fun UpgradesCard(bis: Bis, character: Profile?, modifier: Modifier, onL
             return@Card
         }
         UpgradesHeader(set, bis, character)
+        Needs(set.needs, AppColors.background)
         MeldCards(set, character, AppColors.background)
         Spacer(Modifier.weight(1f))
         Divider()

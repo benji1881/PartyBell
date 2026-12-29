@@ -112,6 +112,15 @@ class ProtocolTest {
     }
 
     @Test
+    fun readsWhatThePiecesStillToGetCost() {
+        val set = (Protocol.parse("""{"type":"bis","link":"demo","set":{"name":"Set","slots":[{"slot":3,"cost":[{"name":"Stones","icon":9,"count":825}]},{"slot":4}],"needs":[{"name":"Stones","icon":9,"need":825,"have":140,"weeks":2,"cap":450,"left":360}]}}""") as BisUpdate).bis.set!!
+
+        assertEquals(listOf(listOf(BisCost("Stones", 9, 825)), emptyList()), set.slots.map { it.cost })
+        assertEquals(listOf(BisNeed("Stones", 9, 825, 140, 2, 450, 360)), set.needs)
+        assertEquals(setOf(0L, 9L), set.icons)
+    }
+
+    @Test
     fun readsThePieceBeingMelded() {
         assertEquals(Melding(7), Protocol.parse("""{"type":"melding","slot":7}"""))
     }

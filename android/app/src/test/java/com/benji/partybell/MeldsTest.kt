@@ -16,7 +16,7 @@ class MeldsTest {
     fun demoSetListsEachUnfinishedPieceOnceWithMeldsFirstThenFixesThenPiecesToGet() {
         val pieces = DemoData.bis.set?.meldPieces().orEmpty()
 
-        assertEquals(listOf(2 to MeldKind.Meld, 3 to MeldKind.Meld, 4 to MeldKind.Meld, 8 to MeldKind.Meld, 7 to MeldKind.Fix, 6 to MeldKind.Get), pieces.map { it.slot to it.kind })
+        assertEquals(listOf(2 to MeldKind.Meld, 3 to MeldKind.Meld, 4 to MeldKind.Meld, 8 to MeldKind.Meld, 7 to MeldKind.Fix, 6 to MeldKind.Get, 9 to MeldKind.Get), pieces.map { it.slot to it.kind })
     }
 
     @Test

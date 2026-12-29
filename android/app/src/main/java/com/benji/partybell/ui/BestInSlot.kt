@@ -200,6 +200,7 @@ internal fun UpgradesSheet(set: BisSet, bis: Bis, character: Profile?, onChange:
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
             UpgradesHeader(set, bis, character)
+            Needs(set.needs, AppColors.card)
             Spacer(Modifier.height(6.dp))
             MeldCards(set, character, AppColors.card)
             Divider(Modifier.padding(vertical = 14.dp))

@@ -24,6 +24,7 @@ data class MeldPiece(
     val wrong: List<MeldChip>,
     val left: List<BisMeld>,
     val held: String = "",
+    val cost: List<BisCost> = emptyList(),
 ) {
     val sockets: Int
         get() = melded.size + wrong.size + left.size
@@ -57,7 +58,7 @@ private fun BisSlot.meldPiece(): MeldPiece? {
         left.isNotEmpty() -> MeldKind.Meld
         else -> return null
     }
-    return MeldPiece(slot, name, icon, level, gain, kind, chips.filter { it.matches }.mapNotNull { it.bis }, wrong, left, held)
+    return MeldPiece(slot, name, icon, level, gain, kind, chips.filter { it.matches }.mapNotNull { it.bis }, wrong, left, held, cost)
 }
 
 fun BisSlot.needed() = counted(bis)

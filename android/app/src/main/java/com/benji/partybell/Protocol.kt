@@ -447,12 +447,15 @@ object Protocol {
 
     private fun bis(json: JSONObject) = BisSet(
         name = json.optString("name"),
-        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done"), melds(it, "now"), melds(it, "bis"), stats(it, "relic"), it.optDouble("gain", 0.0), it.optString("held")) }.sortedBy { it.slot },
+        slots = objects(json, "slots").map { BisSlot(it.optInt("slot"), it.optString("name"), it.optInt("level"), it.optLong("icon"), it.optBoolean("done"), melds(it, "now"), melds(it, "bis"), stats(it, "relic"), it.optDouble("gain", 0.0), it.optString("held"), costs(it)) }.sortedBy { it.slot },
         food = json.optJSONObject("food")?.let { BisItem(it.optString("name"), it.optLong("icon")) },
         gcd = json.optDouble("gcd"),
         stats = bisStats(json),
         gain = json.optDouble("gain", 0.0),
+        needs = objects(json, "needs").map { BisNeed(it.optString("name"), it.optLong("icon"), it.optInt("need"), it.optInt("have"), it.optInt("weeks"), it.optInt("cap"), it.optInt("left")) },
     )
+
+    private fun costs(json: JSONObject) = objects(json, "cost").map { BisCost(it.optString("name"), it.optLong("icon"), it.optInt("count")) }
 
     private fun melds(json: JSONObject, key: String) = objects(json, key).map { BisMeld(it.optString("name"), it.optLong("icon"), it.optString("stat"), it.optInt("value")) }
 

@@ -9,6 +9,7 @@ object DemoData {
     private const val LEVEL = 320
     private const val OLD_LEVEL = 300
     private const val LEGS = 6
+    private const val NECK = 9
     private const val MINUTE_MS = 60_000L
 
     private val crit = BisMeld("Crit materia", 0, "Critical Hit", 54)
@@ -16,7 +17,7 @@ object DemoData {
     private val full = listOf(crit, det)
     private val pieces = listOf(
         0 to "Weapon", 2 to "Head piece", 3 to "Body piece", 4 to "Hand piece", LEGS to "Leg piece", 7 to "Foot piece",
-        8 to "Ear piece", 9 to "Neck piece", 10 to "Wrist piece", 11 to "Ring piece", 12 to "Ring piece",
+        8 to "Ear piece", NECK to "Neck piece", 10 to "Wrist piece", 11 to "Ring piece", 12 to "Ring piece",
     )
     private val melds = mapOf(
         2 to (emptyList<BisMeld>() to full),
@@ -47,12 +48,13 @@ object DemoData {
             name = "Demo set",
             slots = pieces.map { (slot, name) ->
                 val (now, best) = melds[slot] ?: (full to full)
-                if (slot == LEGS) BisSlot(slot, "New leg piece", LEVEL, 0, false, emptyList(), full, gain = 0.6, held = HELD_ARMORY) else BisSlot(slot, name, LEVEL, 0, true, now, best)
+                if (slot == LEGS) BisSlot(slot, "New leg piece", LEVEL, 0, false, emptyList(), full, gain = 0.6, held = HELD_ARMORY) else if (slot == NECK) BisSlot(slot, "New neck piece", LEVEL, 0, false, emptyList(), full, gain = 0.4, cost = listOf(BisCost("Stones", 0, 495), BisCost("Tokens", 0, 4))) else BisSlot(slot, name, LEVEL, 0, true, now, best)
             },
             food = BisItem("Demo meal", 0),
             gcd = 2.5,
             stats = listOf(BisStat("Critical Hit", 2400), BisStat("Determination", 1800)),
             gain = 2.4,
+            needs = listOf(BisNeed("Stones", 0, 495, 140, 1, 450, 360), BisNeed("Tokens", 0, 4, 1, 3)),
         ),
     )
 
