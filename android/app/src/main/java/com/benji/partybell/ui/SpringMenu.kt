@@ -42,7 +42,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
-data class MenuItem(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+data class MenuItem(val label: String, val icon: ImageVector, val warns: Boolean = false, val onClick: () -> Unit)
 
 private const val START_SCALE = 0.6f
 private const val OPEN_DAMPING = 0.72f
@@ -98,8 +98,8 @@ fun SpringMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) 
                         }
                         .padding(horizontal = 16.dp, vertical = 13.dp),
                 ) {
-                    Text(item.label, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Icon(item.icon, contentDescription = null, tint = AppColors.muted, modifier = Modifier.size(18.dp))
+                    Text(item.label, color = if (item.warns) AppColors.red else AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Icon(item.icon, contentDescription = null, tint = if (item.warns) AppColors.red else AppColors.muted, modifier = Modifier.size(18.dp))
                 }
             }
         }

@@ -29,6 +29,16 @@ class ProtocolTest {
         assertEquals("Only the party leader can start a ready check", reply.problem(Reasons::startReadyCheck))
     }
 
+    @Test
+    fun asksToBlacklistAHostAndReadsTheAnswer() {
+        val request = JSONObject(Protocol.block("12"))
+        assertEquals("block", request.getString("type"))
+        assertEquals("12", request.getString("id"))
+        assertEquals(Blocking(true, "", ""), Protocol.parse("""{"type":"blocking","ok":true}"""))
+        val reply = Protocol.parse("""{"type":"blocking","ok":false,"reason":"not found"}""") as Blocking
+        assertEquals("The listing is gone", reply.problem(Reasons::block))
+    }
+
     private fun base64(size: Int) = Base64.getEncoder().encodeToString(ByteArray(size))
 
     @Test

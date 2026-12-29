@@ -28,7 +28,6 @@ public sealed class Plugin : IDalamudPlugin
     private readonly BestInSlot bis;
     private readonly Materia materia;
     private readonly AutoMeld autoMeld;
-    private readonly Probe probe = new();
     private readonly MainWindow window;
     private readonly Configuration config;
     private DateTime nextRead;
@@ -74,7 +73,6 @@ public sealed class Plugin : IDalamudPlugin
         Services.PluginInterface.UiBuilder.OpenMainUi -= window.Toggle;
         Services.PluginInterface.UiBuilder.OpenConfigUi -= window.Toggle;
         windows.RemoveAllWindows();
-        probe.Dispose();
         materia.Stop();
         chat.Dispose();
         server.Dispose();
@@ -94,9 +92,6 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case ChatCommandKind.Stop:
                 autoMeld.Stop();
-                break;
-            case ChatCommandKind.Probe:
-                AutoMeld.Say(probe.Toggle() ? CommandTexts.ProbeOn : CommandTexts.ProbeOff);
                 break;
             default:
                 AutoMeld.Say(CommandTexts.Usage);

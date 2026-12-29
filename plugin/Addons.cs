@@ -30,6 +30,20 @@ internal static unsafe class Addons
         return null;
     }
 
+    public static AtkUnitBase* Prompt(uint id)
+    {
+        for (var slot = 1; id != 0 && slot <= PromptSlots; slot++)
+        {
+            var addon = Ready(YesNo, slot);
+            if (addon != null && addon->Id == id)
+                return addon;
+        }
+        return null;
+    }
+
+    public static bool Named(AtkValue entry, string label) =>
+        entry.Type is AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString && entry.String.HasValue && entry.String.ToString() == label;
+
     public static bool AnyPrompt()
     {
         for (var slot = 1; slot <= PromptSlots; slot++)

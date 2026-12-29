@@ -45,6 +45,7 @@ object PartyState {
     private val travellingFlow = MutableStateFlow(false)
     private val invites = mutableMapOf<Long, Friend>()
     private val unanswered = AtomicInteger()
+    private var blocking = ""
     private var nextId = 1L
     private var friendsAskedAt = 0L
     private var quietRefresh = false
@@ -142,6 +143,7 @@ object PartyState {
             }
             is Opened -> noticesFlow.tryEmit(if (incoming.ok) "Opened in the game" else incoming.problem(Reasons::open))
             is Joining -> noticesFlow.tryEmit(if (incoming.ok) "Join request sent" else incoming.problem(Reasons::join))
+            is Blocking -> noticesFlow.tryEmit(if (incoming.ok) "$blocking is on your blacklist" else incoming.problem(Reasons::block))
             is QueueUpdate -> queueFlow.value = incoming.status
             is ReadyUpdate -> {
                 readyCheckFlow.value = incoming.check
@@ -243,6 +245,10 @@ object PartyState {
 
     fun join(listing: Listing) {
         request(Protocol.join(listing.id))
+    }
+
+    fun block(listing: Listing) {
+        if (request(Protocol.block(listing.id))) blocking = listing.leader
     }
 
     fun answer(ready: Boolean): Boolean = sender?.invoke(Protocol.answer(ready)) == true

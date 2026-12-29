@@ -75,6 +75,16 @@ object Reasons {
         else -> "The game couldn't join the party"
     }
 
+    fun block(code: String) = when (code) {
+        NOT_READY -> GAME_NOT_READY
+        IN_DUTY -> "You can't blacklist a host in a duty"
+        WINDOW_OPEN -> "A window is in the way in the game"
+        "not found" -> "The listing is gone"
+        BUSY -> "Already blacklisting a host"
+        "timeout" -> "The game didn't answer"
+        else -> "The game couldn't blacklist the host"
+    }
+
     fun recruit(code: String) = when (code) {
         DISABLED -> "Posting listings from phones is off in the plugin"
         NOT_READY -> GAME_NOT_READY

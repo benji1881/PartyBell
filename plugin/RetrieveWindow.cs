@@ -47,7 +47,7 @@ internal static unsafe class RetrieveWindow
         for (var row = 0; Listed(slot) && label.Length > 0 && row < Agent->ContextItemCount; row++)
         {
             var entry = Agent->EventParams[Agent->ContexItemStartIndex + row];
-            if (!Named(entry, label) || (Agent->ContextItemDisabledMask & 1u << row) != 0)
+            if (!Addons.Named(entry, label) || (Agent->ContextItemDisabledMask & 1u << row) != 0)
                 continue;
             Addons.Fire(Addons.Ready(Menu), Choose, row, 0, 0, 0);
             return true;
@@ -82,9 +82,6 @@ internal static unsafe class RetrieveWindow
             Addons.Close(Owner);
         opened = false;
     }
-
-    private static bool Named(AtkValue entry, string label) =>
-        entry.Type is AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString && entry.String.HasValue && entry.String.ToString() == label;
 
     private static string Label(uint row) => Services.DataManager.GetExcelSheet<Sheets.Addon>().GetRowOrDefault(row)?.Text.ExtractText() ?? "";
 }

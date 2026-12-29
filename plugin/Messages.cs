@@ -82,6 +82,8 @@ internal static class Messages
 
     public static string Joining(Outcome outcome) => Reply("joining", outcome);
 
+    public static string Blocking(Outcome outcome) => Reply("blocking", outcome);
+
     public static string Recruit(bool open, IReadOnlyList<RecruitDuty> duties) =>
         Json(new { type = "recruit", open, duties });
 

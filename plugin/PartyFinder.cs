@@ -26,6 +26,8 @@ internal sealed unsafe class PartyFinder : IDisposable
     private readonly object gate = new();
     private readonly Dictionary<string, Listing> listings = [];
     private readonly HashSet<ulong> blocked = [];
+    private readonly Dictionary<ulong, Host> hosts = [];
+    private readonly HostBlock block = new();
     private readonly Hook<InfoProxyCrossRealm.Delegates.ReceiveListing>? receiveHook;
     private int segment = -1;
     private int category;
@@ -66,6 +68,8 @@ internal sealed unsafe class PartyFinder : IDisposable
 
     public Task<string?> Join(JoinListing join) => PhoneGate.Run(() => window.Join(join.Id));
 
+    public Task<string?> Block(BlockHost request) => PhoneGate.Run(() => block.Start(request.Id, HostOf(request.Id), () => Hide(request.Id)));
+
     public Task<string?> Recruit(Recruit recruit) => recruiter.Start(recruit);
 
     public void Centre(DateTime now) => window.Centre(now);
@@ -73,6 +77,7 @@ internal sealed unsafe class PartyFinder : IDisposable
     public void Update(DateTime now)
     {
         window.Step(now);
+        block.Step(now);
         recruiter.Step(now);
         recruiter.Update();
         lock (gate)
@@ -107,6 +112,7 @@ internal sealed unsafe class PartyFinder : IDisposable
     public void Reset()
     {
         window.Reset();
+        block.Reset();
         recruiter.Reset();
         answered = false;
         Clear();
@@ -118,6 +124,7 @@ internal sealed unsafe class PartyFinder : IDisposable
         {
             listings.Clear();
             blocked.Clear();
+            hosts.Clear();
             segment = -1;
             dirty = false;
             complete = false;
@@ -193,6 +200,7 @@ internal sealed unsafe class PartyFinder : IDisposable
                 {
                     if (entry.ListingId == 0)
                         continue;
+                    hosts[entry.ListingId] = new Host(entry.AccountId, entry.ContentId);
                     if (blacklist != null && blacklist->GetBlockResultType(entry.AccountId, entry.ContentId) != InfoProxyBlacklist.BlockResultType.NotBlocked)
                         blocked.Add(entry.ListingId);
                     else
@@ -205,6 +213,30 @@ internal sealed unsafe class PartyFinder : IDisposable
             Services.Log.Error(e, "Couldn't check blocked players.");
         }
         receiveHook!.Original(proxy, packet);
+    }
+
+    private Host? HostOf(ulong id)
+    {
+        lock (gate)
+            return hosts.GetValueOrDefault(id);
+    }
+
+    private void Hide(ulong id)
+    {
+        lock (gate)
+        {
+            if (!hosts.TryGetValue(id, out var host))
+                return;
+            foreach (var (other, owner) in hosts)
+            {
+                var key = other.ToString();
+                if (owner != host || !blocked.Add(other) || !listings.TryGetValue(key, out var item) || item.Own)
+                    continue;
+                listings[key] = item with { Blocked = true };
+                dirty = true;
+                complete = true;
+            }
+        }
     }
 
     private bool IsBlocked(ulong id)

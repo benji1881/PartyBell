@@ -109,6 +109,12 @@ private val HighlightIcon = ImageVector.Builder("Highlight", 24.dp, 24.dp, 24f, 
         fill = SolidColor(Color.Black),
     )
     .build()
+private val BlockIcon = ImageVector.Builder("Block", 24.dp, 24.dp, 24f, 24f)
+    .addPath(
+        PathParser().parsePathString("M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM12,4a8,8 0 1,1 0,16a8,8 0 1,1 0,-16zM4.9,6.3l1.4,-1.4l12.8,12.8l-1.4,1.4z").toNodes(),
+        fill = SolidColor(Color.Black),
+    )
+    .build()
 private val Sliders = ImageVector.Builder("Sliders", 24.dp, 24.dp, 24f, 24f)
     .addPath(PathParser().parsePathString("M3,5h18v2H3zM3,11h18v2H3zM3,17h18v2H3zM14,3h2v6h-2zM6,9h2v6H6zM16,15h2v6h-2z").toNodes(), fill = SolidColor(Color.Black))
     .build()
@@ -389,6 +395,7 @@ private fun ListingCard(listing: Listing, seconds: Int, matcher: WordMatcher, on
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var blocking by remember { mutableStateOf(false) }
     val ranges = remember(listing.description, matcher) { matcher.ranges(listing.description) }
     var hidden by remember(ranges) { mutableStateOf(false) }
     val lift by animateFloatAsState(
@@ -403,11 +410,22 @@ private fun ListingCard(listing: Listing, seconds: Int, matcher: WordMatcher, on
         else -> AppColors.line
     }
     val actions = listOfNotNull(
-        MenuItem("Send tell", Icons.AutoMirrored.Filled.Send, onTell).takeIf { !listing.own },
-        MenuItem("Join party", Icons.Filled.Add, onJoin).takeIf { !listing.own && !listing.locked },
-        MenuItem("Open in Party Finder", Icons.Filled.Search, onOpen),
+        MenuItem("Send tell", Icons.AutoMirrored.Filled.Send, onClick = onTell).takeIf { !listing.own },
+        MenuItem("Join party", Icons.Filled.Add, onClick = onJoin).takeIf { !listing.own && !listing.locked },
+        MenuItem("Open in Party Finder", Icons.Filled.Search, onClick = onOpen),
         MenuItem("Share listing", Icons.Filled.Share) { share(context, shareText(listing, seconds)) },
+        MenuItem("Blacklist host", BlockIcon, warns = true) { blocking = true }.takeIf { !listing.own && !listing.blocked },
     )
+    if (blocking) {
+        ConfirmDialog(
+            title = "Blacklist ${listing.leader}?",
+            text = "Adds ${listing.leader} of ${listing.world} to your blacklist in the game. Their listings and messages are hidden, in the game and here. " +
+                "You can take them off again in the game's blacklist.",
+            action = "Blacklist",
+            onConfirm = { PartyState.block(listing) },
+            onDismiss = { blocking = false },
+        )
+    }
     Box {
         Column(
             Modifier

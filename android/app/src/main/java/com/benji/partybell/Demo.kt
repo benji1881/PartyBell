@@ -85,6 +85,7 @@ object Demo {
         "bislink" -> listOf(BisLinked(false, "", UNAVAILABLE, emptyList()))
         "open" -> listOf(Opened(false, "", UNAVAILABLE))
         "join" -> listOf(Joining(false, "", UNAVAILABLE))
+        "block" -> listOf(Blocking(false, "", UNAVAILABLE))
         else -> emptyList()
     }
 

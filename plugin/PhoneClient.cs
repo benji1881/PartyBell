@@ -128,6 +128,7 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
                 Finder.Type => Found(Finder.Read(root)),
                 OpenListing.Type => Opened(OpenListing.Read(root)),
                 JoinListing.Type => Joined(JoinListing.Read(root)),
+                BlockHost.Type => Blocked(BlockHost.Read(root)),
                 Recruit.Type => Recruited(Recruit.Read(root)),
                 BisLink.Type => Linked(BisLink.Read(root)),
                 RefreshFriends => Refreshed(),
@@ -206,6 +207,8 @@ internal sealed class PhoneClient(PairedPhone phone, WebSocket socket, Sealer se
     private async Task<string> Opened(OpenListing open) => Messages.Opened(await Try(() => errors.Watch(() => finder.Open(open))));
 
     private async Task<string> Joined(JoinListing join) => Messages.Joining(await Try(() => errors.Watch(() => finder.Join(join))));
+
+    private async Task<string> Blocked(BlockHost block) => Messages.Blocking(await Try(() => errors.Watch(() => finder.Block(block))));
 
     private async Task<string> Recruited(Recruit recruit) => Messages.Recruiting(await Try(() => errors.Explain(() => finder.Recruit(recruit))));
 

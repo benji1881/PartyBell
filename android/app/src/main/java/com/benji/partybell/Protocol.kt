@@ -44,6 +44,8 @@ data class Opened(override val ok: Boolean, override val reason: String, overrid
 
 data class Joining(override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
+data class Blocking(override val ok: Boolean, override val reason: String, override val error: String) : Reply
+
 data class Refreshing(override val ok: Boolean, override val reason: String, override val error: String) : Reply
 
 data class PluginVersion(val version: String) : Incoming
@@ -127,6 +129,7 @@ object Protocol {
             "finding" -> Finding(json.optBoolean("ok"), json.optString("reason"), error(json))
             "opened" -> Opened(json.optBoolean("ok"), json.optString("reason"), error(json))
             "joining" -> Joining(json.optBoolean("ok"), json.optString("reason"), error(json))
+            "blocking" -> Blocking(json.optBoolean("ok"), json.optString("reason"), error(json))
             "refreshing" -> Refreshing(json.optBoolean("ok"), json.optString("reason"), error(json))
             "plugin" -> PluginVersion(json.optString("version"))
             "queuestatus" -> QueueUpdate(json.optJSONObject("status")?.let(::queue))
@@ -246,6 +249,11 @@ object Protocol {
 
     fun join(id: String): String = JSONObject()
         .put("type", "join")
+        .put("id", id)
+        .toString()
+
+    fun block(id: String): String = JSONObject()
+        .put("type", "block")
         .put("id", id)
         .toString()
 
