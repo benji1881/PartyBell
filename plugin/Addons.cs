@@ -9,9 +9,11 @@ internal static unsafe class Addons
     private const string YesNo = "SelectYesno";
     private const int PromptSlots = 4;
 
+    public static AtkUnitBase* Find(string name, int slot = 1) => (AtkUnitBase*)Services.GameGui.GetAddonByName(name, slot).Address;
+
     public static AtkUnitBase* Ready(string name, int slot = 1)
     {
-        var addon = (AtkUnitBase*)Services.GameGui.GetAddonByName(name, slot).Address;
+        var addon = Find(name, slot);
         return addon != null && addon->IsReady && addon->IsVisible ? addon : null;
     }
 

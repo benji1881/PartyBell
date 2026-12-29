@@ -419,8 +419,8 @@ private fun ListingCard(listing: Listing, seconds: Int, matcher: WordMatcher, on
     if (blocking) {
         ConfirmDialog(
             title = "Blacklist ${listing.leader}?",
-            text = "Adds ${listing.leader} of ${listing.world} to your blacklist in the game. Their listings and messages are hidden, in the game and here. " +
-                "You can take them off again in the game's blacklist.",
+            text = "Adds ${listing.leader} of ${listing.world} to your blacklist in the game, along with every other character on their account. " +
+                "Their listings, messages and character are hidden. You can take them off again in the game's blacklist.",
             action = "Blacklist",
             onConfirm = { PartyState.block(listing) },
             onDismiss = { blocking = false },

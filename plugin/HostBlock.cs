@@ -20,6 +20,8 @@ internal sealed unsafe class HostBlock
     private const int Choose = 0;
     private const int Yes = 0;
     private const int FirstEntry = 8;
+    private const byte Clear = 0;
+    private const byte Solid = 255;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     private enum Stage
@@ -37,6 +39,9 @@ internal sealed unsafe class HostBlock
     private Stage stage;
     private int tried;
     private bool opened;
+    private bool frame;
+    private bool popup;
+    private bool question;
     private DateTime by;
 
     private static AgentContext* Context => AgentContext.Instance();
@@ -69,6 +74,7 @@ internal sealed unsafe class HostBlock
             Finish(stage == Stage.Find ? Reason.NotFound : Reason.Timeout);
             return;
         }
+        Veil();
         switch (stage)
         {
             case Stage.Find:
@@ -144,6 +150,37 @@ internal sealed unsafe class HostBlock
         stage = Stage.Check;
     }
 
+    private void Veil()
+    {
+        if (opened)
+            Dim(Addons.Find(Window), ref frame);
+        Dim(Addons.Find(Menu), ref popup);
+        if (stage >= Stage.Confirm)
+            Dim(Addons.Prompt(Context->YesNoAddon), ref question);
+    }
+
+    private void Unveil()
+    {
+        Show(Addons.Find(Window), ref frame);
+        Show(Addons.Find(Menu), ref popup);
+        Show(Addons.Prompt(Context->YesNoAddon), ref question);
+    }
+
+    private static void Dim(AtkUnitBase* addon, ref bool dimmed)
+    {
+        if (addon == null || addon->RootNode == null)
+            return;
+        dimmed = true;
+        addon->SetAlpha(Clear);
+    }
+
+    private static void Show(AtkUnitBase* addon, ref bool dimmed)
+    {
+        if (dimmed && addon != null && addon->RootNode != null)
+            addon->SetAlpha(Solid);
+        dimmed = false;
+    }
+
     private bool Listed()
     {
         var blacklist = InfoProxyBlacklist.Instance();
@@ -173,6 +210,7 @@ internal sealed unsafe class HostBlock
             Addons.Close(Menu);
         if (opened)
             Addons.Close(Window);
+        Unveil();
         if (reason == null)
             done?.Invoke();
         task.TrySetResult(reason);
