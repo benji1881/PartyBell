@@ -186,12 +186,16 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         var before = await Game(() => Melded(meld.Slot));
         if (!await Until(() => MeldWindow.Settled && !Working(), Work, stop))
             return await Stalled("waiting for the melding window", meld);
-        if (!await Picked(() => MeldWindow.PickPiece(meld), () => MeldWindow.Settled && MeldWindow.PiecePicked(meld), stop))
-            return await Stalled("picking the piece", meld);
-        await Task.Delay(Pause, stop);
         var confirmed = false;
         for (var tries = 0; tries < Tries && !confirmed; tries++)
         {
+            await Game(MeldWindow.Dismiss);
+            if (!await Until(() => MeldWindow.Settled && !MeldWindow.Asking, Step, stop))
+                return await Stalled("closing the meld dialog", meld);
+            await Task.Delay(Pause, stop);
+            if (!await Picked(() => MeldWindow.PickPiece(meld), () => MeldWindow.Settled && MeldWindow.PiecePicked(meld), stop))
+                return await Stalled("picking the piece", meld);
+            await Task.Delay(Pause, stop);
             if (!await Picked(() => MeldWindow.PickMateria(meld), () => MeldWindow.Asking && MeldWindow.MateriaPicked(meld), stop))
                 return await Stalled("picking the materia", meld);
             await Task.Delay(Pause, stop);
@@ -207,6 +211,8 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         }, Work, stop);
         if (!done)
             return await Stalled("waiting for the meld", meld);
+        if (await Game(() => Gear.Melded().GetValueOrDefault(meld.Slot)?.LastOrDefault()) != meld.Materia)
+            return await Stalled("checking the melded materia", meld);
         if (!await Until(() => MeldWindow.Settled && !MeldWindow.Asking, Step, stop))
             return await Stalled("waiting for the melding window to settle", meld);
         await Task.Delay(Pause, stop);

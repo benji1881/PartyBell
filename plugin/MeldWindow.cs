@@ -77,9 +77,11 @@ internal static unsafe class MeldWindow
         return prompt != null;
     }
 
+    public static void Dismiss() => Addons.Close(Dialog);
+
     public static void Close()
     {
-        Addons.Close(Dialog);
+        Dismiss();
         Addons.Close(Window);
     }
 
