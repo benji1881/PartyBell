@@ -15,8 +15,6 @@ internal static unsafe class Shops
 {
     private const byte ItemShop = 2;
     private const byte TomestoneShop = 4;
-    private const int Weekly = 1;
-    private const uint Token = 61;
 
     private static readonly Lazy<Dictionary<uint, Sheets.TomestonesItem>> Tomestones = new(() => Services.DataManager.GetExcelSheet<Sheets.TomestonesItem>()
         .Where(t => t.Tomestones.RowId != 0)
@@ -61,7 +59,7 @@ internal static unsafe class Shops
     {
         var have = (int)Currencies.Count(c.Item.RowId);
         var (cap, left) = Limit(c.Item);
-        return new BisNeed(c.Item.Name.ExtractText(), c.Item.Icon, c.Count, have, Pricing.Weeks(c.Count - have, cap, left), cap > Weekly ? cap : 0, cap > Weekly ? left : 0);
+        return new BisNeed(c.Item.Name.ExtractText(), c.Item.Icon, c.Count, have, Pricing.Weeks(c.Count - have, cap, left), cap, left);
     }).ToList();
 
     private static IEnumerable<(Sheets.Item Item, int Count)> Items(IReadOnlyDictionary<uint, int> costs)
@@ -72,8 +70,6 @@ internal static unsafe class Shops
 
     private static (int Cap, int Left) Limit(Sheets.Item item)
     {
-        if (item.ItemUICategory.RowId == Token)
-            return (Weekly, Weekly);
         if (!Tomestones.Value.Values.Any(t => t.Item.RowId == item.RowId && t.Tomestones.Value.WeeklyLimit > 0))
             return (0, 0);
         var cap = InventoryManager.GetLimitedTomestoneWeeklyLimit();

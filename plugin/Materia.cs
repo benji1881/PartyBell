@@ -185,15 +185,20 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
     {
         var before = await Game(() => Melded(meld.Slot));
         if (!await Until(() => MeldWindow.Settled && !Working(), Work, stop))
-            return Stalled("waiting for the melding window", meld);
+            return await Stalled("waiting for the melding window", meld);
         if (!await Picked(() => MeldWindow.PickPiece(meld), () => MeldWindow.Settled && MeldWindow.PiecePicked(meld), stop))
-            return Stalled("picking the piece", meld);
+            return await Stalled("picking the piece", meld);
         await Task.Delay(Pause, stop);
-        if (!await Picked(() => MeldWindow.PickMateria(meld), () => MeldWindow.Asking && MeldWindow.MateriaPicked(meld), stop))
-            return Stalled("picking the materia", meld);
-        await Task.Delay(Pause, stop);
-        if (!await Game(() => MeldWindow.Confirm(meld)))
-            return Stalled("confirming the meld", meld);
+        var confirmed = false;
+        for (var tries = 0; tries < Tries && !confirmed; tries++)
+        {
+            if (!await Picked(() => MeldWindow.PickMateria(meld), () => MeldWindow.Asking && MeldWindow.MateriaPicked(meld), stop))
+                return await Stalled("picking the materia", meld);
+            await Task.Delay(Pause, stop);
+            confirmed = await Until(() => MeldWindow.Confirm(meld), Retry, stop);
+        }
+        if (!confirmed)
+            return await Stalled("confirming the meld", meld);
         var accepted = false;
         var done = await Until(() =>
         {
@@ -201,9 +206,9 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
             return Melded(meld.Slot) > before && !Working();
         }, Work, stop);
         if (!done)
-            return Stalled("waiting for the meld", meld);
+            return await Stalled("waiting for the meld", meld);
         if (!await Until(() => MeldWindow.Settled && !MeldWindow.Asking, Step, stop))
-            return Stalled("waiting for the melding window to settle", meld);
+            return await Stalled("waiting for the melding window to settle", meld);
         await Task.Delay(Pause, stop);
         return true;
     }
@@ -218,9 +223,9 @@ internal sealed class Materia(Configuration config, BestInSlot bis, Feed feed)
         return false;
     }
 
-    private static bool Stalled(string step, Meld meld)
+    private static async Task<bool> Stalled(string step, Meld meld)
     {
-        Services.Log.Warning("Melding stopped while {Step}, gear slot {Slot}, materia {Materia}.", step, meld.Slot, meld.Materia);
+        Services.Log.Warning("Melding stopped while {Step}, gear slot {Slot}, materia {Materia}, window {Window}.", step, meld.Slot, meld.Materia, await Game(() => MeldWindow.Seen(meld)));
         return false;
     }
 

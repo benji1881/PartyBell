@@ -64,6 +64,12 @@ internal static unsafe class MeldWindow
         return dialog != null && PiecePicked(meld) && MateriaPicked(meld) && Addons.Click(dialog, dialog->GetComponentButtonById(MeldButton));
     }
 
+    public static string Seen(Meld meld)
+    {
+        var dialog = Addons.Find(Dialog);
+        return $"settled {Settled}, dialog {dialog != null} ready {Asking}, piece {PiecePicked(meld)}, materia {MateriaPicked(meld)}, button {dialog != null && dialog->GetComponentButtonById(MeldButton) != null}";
+    }
+
     public static bool Accept()
     {
         var prompt = Addons.Prompt(AgentId.MateriaAttach);
